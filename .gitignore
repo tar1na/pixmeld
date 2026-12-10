@@ -10,3 +10,6 @@ dist/
 /thumbnail.jpg
 node_modules/
 /scripts/sdk-smoke/schema.d.ts
+
+# Local pilot credentials
+secrets/

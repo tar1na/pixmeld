@@ -30,7 +30,7 @@ jobs:
       PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private }}
       PIXMELD_REVISION: ${{ github.sha }}
     outputs:
-      tested_id: ${{ steps.tested.outputs.id }}
+      tested_digest: ${{ steps.tested.outputs.digest }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -45,13 +45,22 @@ jobs:
           docker buildx build --platform linux/amd64 --provenance=mode=max --sbom=true \
             --build-arg "PIXMELD_REVISION=$GITHUB_SHA" -t "pixmeld-tested:$GITHUB_SHA" \
             --output "type=oci,dest=$RUNNER_TEMP/pixmeld.oci.tar" .
-          skopeo copy "oci-archive:$RUNNER_TEMP/pixmeld.oci.tar" "docker-daemon:pixmeld-tested:$GITHUB_SHA"
-          printf 'services:\n  pixmeld:\n    image: pixmeld-tested:%s\n' "$GITHUB_SHA" > compose.override.yaml
+          docker run -d --name pixmeld-build-registry -p 127.0.0.1:5000:5000 registry:2
+          for i in {1..20}; do curl -fsS http://localhost:5000/v2/ && break; sleep 1; done
+          skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$RUNNER_TEMP/pixmeld.oci.tar" docker://localhost:5000/pixmeld:test
+          digest="sha256:$(skopeo inspect --raw --tls-verify=false docker://localhost:5000/pixmeld:test | sha256sum | cut -d' ' -f1)"
+          ref="localhost:5000/pixmeld@$digest"
+          docker pull "$ref"
+          printf 'services:\n  pixmeld:\n    image: %s\n' "$ref" > compose.override.yaml
           docker compose up --no-build --wait --wait-timeout 180
       - if: env.PILOT != 'true'
         run: docker compose up --build --wait --wait-timeout 180
       - id: tested
-        run: echo "id=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q pixmeld)")" >> "$GITHUB_OUTPUT"
+        if: env.PILOT == 'true'
+        run: |
+          ref=$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q pixmeld)")
+          [[ "$ref" =~ ^localhost:5000/pixmeld@(sha256:[0-9a-f]{64})$ ]]
+          echo "digest=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
       - name: Exercise the documented recipes in the production container
         run: |
           docker compose exec -T pixmeld sh -c 'test "$(id -u)" -ne 0'
@@ -163,7 +172,7 @@ jobs:
       - name: Publish test-verified digest and extract build attestations
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTED_IMAGE_ID: ${{ needs.container.outputs.tested_id }}
+          TESTED_DIGEST: ${{ needs.container.outputs.tested_digest }}
         run: |
           command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
           bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/pilot-kit"

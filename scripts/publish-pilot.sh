@@ -24,6 +24,7 @@ check_visibility() {
 check_visibility optional
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 digest="sha256:$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)"
+test "$digest" = "$TESTED_DIGEST"
 skopeo copy --authfile "$HOME/.docker/config.json" --all --preserve-digests "oci-archive:$archive" "docker://$tag"
 for attempt in {1..10}; do
   if check_visibility required; then break; fi
@@ -34,7 +35,7 @@ actual="sha256:$(skopeo inspect --authfile "$HOME/.docker/config.json" --raw "do
 test "$digest" = "$actual"
 ref="$image@$digest"
 docker pull --platform linux/amd64 "$ref"
-test "$(docker image inspect "$ref" --format '{{.Id}}')" = "$TESTED_IMAGE_ID"
+docker image inspect "$ref" --format '{{json .RepoDigests}}' | jq -e --arg ref "$ref" 'index($ref)!=null' >/dev/null
 printf '%s\n' "$ref" > "$kit/image.txt"
 for spec in 'local:compose.yaml' 'https:compose.https.yaml'; do
   sed "s|@PIXMELD_IMAGE@|$ref|g" "deploy/compose.${spec%:*}.yaml.in" > "$kit/${spec#*:}"
@@ -45,7 +46,7 @@ docker buildx imagetools inspect "$ref" --format '{{json .SBOM}}' > "$kit/sbom.j
 docker buildx imagetools inspect "$ref" --format '{{json .Provenance}}' > "$kit/provenance.json"
 jq -e '[..|objects|select(has("spdxVersion") or has("bomFormat"))]|length>0' "$kit/sbom.json" >/dev/null
 jq -e '[..|objects|select(has("buildType"))]|length>0' "$kit/provenance.json" >/dev/null
-jq -n --arg ref "$ref" --arg commit "$GITHUB_SHA" --arg config "$TESTED_IMAGE_ID" \
+jq -n --arg ref "$ref" --arg commit "$GITHUB_SHA" --arg tested "$TESTED_DIGEST" \
   --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-  '{image:$ref,commit:$commit,tested_config_digest:$config,platform:"linux/amd64",workflow:$run}' >"$kit/build.json"
+  '{image:$ref,commit:$commit,tested_index_digest:$tested,platform:"linux/amd64",workflow:$run}' >"$kit/build.json"
 (cd "$kit" && sha256sum compose*.yaml image.txt README.md *.json > SHA256SUMS)
