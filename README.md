@@ -65,3 +65,12 @@ The Compose port binds to localhost. Local mode uses one shared caller identity.
 [Operations and scaling](docs/operations.md) · [Measured performance](bench/README.md) · [Third-party notices](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md)
 
 Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE). Set `PIXMELD_SOURCE_URL` to a downloadable corresponding-source location for the exact revision you operate, accessible to your network users. The service exposes the location at `/source`.
+
+## Rendering controls in 0.2
+
+- **Resize and rotate.** Give resize a width, a height, or both. One dimension preserves aspect ratio. Set shrink_only for maximum bounds or thumbnails. Set rotate.expand to false to retain the original frame.
+- **Cutouts.** AI accepts model fast (default) or quality (full U²-Net). Fetch the profile once before use. The [quality portrait recipe](examples/quality-portrait.json) demonstrates the full model. Adaptive preserves existing transparency, uses chroma on a uniform border, and uses AI on a complex border. Contrast and edge preprocessing affect the inferred mask only. Shrink erodes the mask in pixels; feather softens it; black/white specify normalized levels; supersample accepts 1, 2 or 3. Existing auto recipes keep their original behavior.
+- **Composition.** Canvas dimensions accept pixels, source (original oriented source dimension), or aspect (derive from the other dimension and the original source ratio). Position the subject with margin, headroom, fill_below_headroom and shoulder_crop. For a background asset, choose cover, contain, or stretch and set background_opacity, background_blur, and background_tint. A structured shadow accepts color, opacity, dx, dy, blur, and spread. Portrait clean_lower_edge trims detached lower specks. Logo trim=false preserves the full canvas and padding adds a transparent border independently.
+- **Color and encoding.** Adjust.lighten adds a fraction of full brightness to each RGB channel. The [photo](examples/photo.v1.json), [detail](examples/detail.v1.json), and [denoise](examples/denoise.v1.json) recipes illustrate enhancement. Explicit output.format=auto resolves based on final transparency. WebP accepts lossless=true. Existing recipes default to PNG.
+
+[Capability map](docs/parity.md) · [Portrait comparison](bench/quality-report.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts)

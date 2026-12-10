@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"effect","kind":"edge_preserving_denoise"},{"op":"effect","kind":"edge_outline"}],"output":{"format":"png"}}

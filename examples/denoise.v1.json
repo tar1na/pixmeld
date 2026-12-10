@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"effect","kind":"edge_preserving_denoise"},{"op":"effect","kind":"local_contrast"}],"output":{"format":"auto","quality":92}}

@@ -8,21 +8,18 @@ from contextlib import asynccontextmanager
 
 import urllib3
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from pydantic import Field, ValidationError
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
 from . import config as cfg
-from .recipe import Recipe, Spec
+from .contract import BINARY, BODY, JobStatus, RemoteRequest, errors, install_contract
+from .recipe import Recipe
 from .remote import fetch
 from .store import Conflict, Full, Store
 from .workers import Supervisor, log
-
-
-class RemoteRequest(Spec):
-    source: str = Field(max_length=8192)
-    background: str | None = Field(default=None, max_length=8192)
-    recipe: Recipe
 
 
 @asynccontextmanager
@@ -45,10 +42,26 @@ async def lifespan(app):
 
 app = FastAPI(
     title="PixMeld",
-    version="0.1.0",
+    version="0.2.0rc1",
     license_info={"name": "GNU AGPLv3", "identifier": "AGPL-3.0-only"},
     lifespan=lifespan,
 )
+
+
+origins = [
+    o.strip() for o in os.getenv("PIXMELD_CORS_ORIGINS", "").split(",") if o.strip()
+]
+if origins:
+    if "*" in origins:
+        raise ValueError("use explicit PIXMELD_CORS_ORIGINS")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Idempotency-Key", "Content-Type"],
+        expose_headers=["Retry-After", "Location", "Content-Disposition"],
+    )
+bearer = HTTPBearer(auto_error=False)
 
 
 @app.middleware("http")
@@ -66,11 +79,13 @@ async def access(request, call_next):
     return response
 
 
-def owner(request: Request, authorization: str = Header(default="")):
+def owner(
+    request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)
+):
     if not request.app.state.keys:
         return "local"
-    scheme, _, key = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not any(
+    key = credentials.credentials if credentials else ""
+    if not credentials or not any(
         secrets.compare_digest(key.encode(), k.encode()) for k in request.app.state.keys
     ):
         raise HTTPException(
@@ -95,6 +110,11 @@ def ready(request: Request):
     return JSONResponse(
         {
             "ready": healthy,
+            "models": {
+                profile: cfg.model_path(profile).is_file()
+                and importlib.util.find_spec("onnxruntime") is not None
+                for profile in cfg.MODELS
+            },
             "model_provisioned": cfg.model_path().is_file()
             and importlib.util.find_spec("onnxruntime") is not None,
         },
@@ -175,15 +195,15 @@ async def parse(request):
         raise HTTPException(422, "invalid request or unavailable remote asset") from exc
 
 
-def status(row):
+def status(row) -> JobStatus:
     base = f"/v1/jobs/{row['id']}"
-    return {
-        "id": row["id"],
-        "state": row["status"],
-        "status_url": base,
-        "result_url": base + "/result" if row["status"] == "succeeded" else None,
-        "error": row["error"],
-    }
+    return JobStatus(
+        id=row["id"],
+        state=row["status"],
+        status_url=base,
+        result_url=base + "/result" if row["status"] == "succeeded" else None,
+        error=row["error"],
+    )
 
 
 async def submit(request, who, idem):
@@ -237,44 +257,14 @@ def result(store, row):
     )
 
 
-body = {
-    "requestBody": {
-        "required": True,
-        "content": {
-            "multipart/form-data": {
-                "schema": {
-                    "type": "object",
-                    "required": ["file", "recipe"],
-                    "properties": {
-                        "file": {"type": "string", "format": "binary"},
-                        "background": {"type": "string", "format": "binary"},
-                        "recipe": {
-                            "type": "string",
-                            "description": "JSON recipe. See /v1/recipe-schema.",
-                        },
-                    },
-                }
-            },
-            "application/json": {
-                "schema": {
-                    "type": "object",
-                    "required": ["source", "recipe"],
-                    "properties": {
-                        "source": {"type": "string", "format": "uri"},
-                        "background": {"type": "string", "format": "uri"},
-                        "recipe": {
-                            "type": "object",
-                            "description": "See /v1/recipe-schema.",
-                        },
-                    },
-                }
-            },
-        },
-    }
-}
-
-
-@app.post("/v1/jobs", status_code=202, openapi_extra=body)
+@app.post(
+    "/v1/jobs",
+    status_code=202,
+    response_model=JobStatus,
+    openapi_extra=BODY,
+    responses=errors(400, 401, 409, 413, 415, 422, 429)
+    | {202: {"headers": {"Location": {"schema": {"type": "string"}}}}},
+)
 async def jobs(
     request: Request,
     who: str = Depends(owner),
@@ -283,16 +273,22 @@ async def jobs(
     key = await submit(request, who, idempotency_key)
     row = await asyncio.to_thread(jobrow, request.app.state.store, key, who)
     return JSONResponse(
-        status(row), status_code=202, headers={"Location": f"/v1/jobs/{key}"}
+        status(row).model_dump(),
+        status_code=202,
+        headers={"Location": f"/v1/jobs/{key}"},
     )
 
 
-@app.get("/v1/jobs/{key}")
+@app.get("/v1/jobs/{key}", response_model=JobStatus, responses=errors(401, 404))
 def job(key: str, request: Request, who: str = Depends(owner)):
     return status(jobrow(request.app.state.store, key, who))
 
 
-@app.get("/v1/jobs/{key}/result")
+@app.get(
+    "/v1/jobs/{key}/result",
+    response_class=Response,
+    responses={200: BINARY} | errors(401, 404, 409, 422, 500, 503),
+)
 def job_result(key: str, request: Request, who: str = Depends(owner)):
     store = request.app.state.store
     return result(store, jobrow(store, key, who))
@@ -300,11 +296,9 @@ def job_result(key: str, request: Request, who: str = Depends(owner)):
 
 @app.post(
     "/v1/render",
-    openapi_extra=body,
+    openapi_extra=BODY,
     response_class=Response,
-    responses={
-        200: {"content": {f"image/{fmt}": {} for fmt in ("png", "jpeg", "webp", "gif")}}
-    },
+    responses={200: BINARY} | errors(400, 401, 408, 413, 415, 422, 429, 500, 503),
 )
 async def sync_render(request: Request, who: str = Depends(owner)):
     store = request.app.state.store
@@ -323,3 +317,6 @@ async def sync_render(request: Request, who: str = Depends(owner)):
         )
     finally:
         await asyncio.to_thread(store.remove, key, who)
+
+
+install_contract(app)

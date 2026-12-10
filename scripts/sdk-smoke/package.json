@@ -1,0 +1,16 @@
+{
+  "name": "pixmeld-contract-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ${PIXMELD_URL:-http://127.0.0.1:8000}/openapi.json -o schema.d.ts --default-non-nullable false",
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types client.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "openapi-fetch": "0.17.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

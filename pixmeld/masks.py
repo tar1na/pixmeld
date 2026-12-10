@@ -1,0 +1,147 @@
+import numpy as np
+from PIL import Image, ImageChops, ImageColor, ImageFilter, ImageOps
+
+from . import config as cfg
+from .pixels import ModelUnavailable, budget
+
+_session = None
+_profile = None
+
+
+def model(profile):
+    global _session, _profile
+    if _session is not None and _profile == profile:
+        return _session
+    if not cfg.model_path(profile).is_file():
+        raise ModelUnavailable(
+            f"provision the model with 'pixmeld model fetch {profile}'"
+        )
+    try:
+        import onnxruntime as ort
+    except ImportError as e:
+        raise ModelUnavailable("install pixmeld[ai] to enable AI cutouts") from e
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = cfg.integer("NATIVE_THREADS", 1)
+    opts.inter_op_num_threads = 1
+    _session = None
+    _profile = profile
+    _session = ort.InferenceSession(
+        str(cfg.model_path(profile)),
+        sess_options=opts,
+        providers=["CPUExecutionProvider"],
+    )
+    return _session
+
+
+def predict_mask(img, profile="fast"):
+    # U2NETP input and output convention from rembg (see licenses/rembg-MIT.txt).
+    rgb = np.asarray(img.convert("RGB").resize((320, 320), Image.Resampling.LANCZOS))
+    pixels = rgb / max(int(rgb.max()), 1)
+    tensor = (
+        ((pixels - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225])
+        .transpose(2, 0, 1)[None]
+        .astype("float32")
+    )
+    session = model(profile)
+    output = session.run(
+        [session.get_outputs()[0].name], {session.get_inputs()[0].name: tensor}
+    )[0][0, 0]
+    span = float(np.ptp(output))
+    values = (output - output.min()) / span if span else np.zeros_like(output)
+    return Image.fromarray((values * 255).astype("uint8")).resize(
+        img.size, Image.Resampling.LANCZOS
+    )
+
+
+def clean_bounds(alpha, clean_lower_edge):
+    box = alpha.getbbox()
+    if not box or not clean_lower_edge:
+        return box
+    # Remove detached specks below a clear empty row, never cut connected torso pixels.
+    counts = np.count_nonzero(np.asarray(alpha.crop(box)), axis=1)
+    tail = counts[::-1].cumsum()[::-1]
+    eligible = (
+        (counts == 0)
+        & (np.arange(counts.size) >= 0.75 * counts.size)
+        & (tail < alpha.width * alpha.height * 0.003)
+    )
+    gaps = np.flatnonzero(eligible)
+    if gaps.size:
+        return alpha.crop((0, 0, alpha.width, box[1] + int(gaps[0]))).getbbox()
+    return box
+
+
+def chroma(img, bg, tolerance):
+    rgb = np.asarray(img)[:, :, :3]
+    diff = rgb.astype("float32") - np.asarray(bg, dtype="float32")
+    distance = np.sqrt(np.einsum("ijk,ijk->ij", diff, diff))
+    return Image.fromarray(
+        (np.clip((distance - tolerance) / tolerance, 0, 1) * 255).astype("uint8")
+    )
+
+
+def matte(img, s):
+    alpha = img.getchannel("A")
+    method = s.method
+    key = ImageColor.getrgb(s.color)[:3] if s.color else None
+    if method == "adaptive":
+        rgb = np.asarray(img)
+        border = np.concatenate(
+            [rgb[0, ::4, :3], rgb[-1, ::4, :3], rgb[::4, 0, :3], rgb[::4, -1, :3]]
+        )
+        if key is None:
+            key = np.median(border, axis=0)
+        uniform = np.mean(np.linalg.norm(border - key, axis=1) <= s.tolerance) >= 0.90
+        method = (
+            "alpha" if alpha.getextrema()[0] < 255 else ("chroma" if uniform else "ai")
+        )
+    if method == "auto":
+        method = "alpha" if alpha.getextrema()[0] < 255 else "chroma"
+    scale = s.supersample
+    size = (img.width * scale, img.height * scale)
+    if scale > 1:
+        budget(*size)
+    if method == "ai":
+        inference = (
+            img.convert("RGB") if (s.enhance_edges or s.enhance_contrast) else img
+        )
+        if s.enhance_contrast:
+            inference = ImageOps.autocontrast(inference, cutoff=1)
+        if s.enhance_edges:
+            inference = inference.filter(ImageFilter.UnsharpMask(2, 120, 2))
+        mask = ImageChops.multiply(alpha, predict_mask(inference, s.model))
+    elif method == "chroma":
+        if key is None:
+            key = np.median(
+                [
+                    img.getpixel(p)[:3]
+                    for p in (
+                        (0, 0),
+                        (0, img.height - 1),
+                        (img.width - 1, 0),
+                        (img.width - 1, img.height - 1),
+                    )
+                ],
+                axis=0,
+            )
+        work = img.resize(size, Image.Resampling.LANCZOS) if scale > 1 else img
+        mask = ImageChops.multiply(work.getchannel("A"), chroma(work, key, s.tolerance))
+    else:
+        if not (s.shrink or s.feather or s.black or s.white != 1 or scale > 1):
+            return img
+        mask = alpha
+    if mask.size != size:
+        mask = mask.resize(size, Image.Resampling.LANCZOS)
+    if s.shrink:
+        # Minimum filtering on a separable native square kernel.
+        from .pixels import mask_rank
+
+        mask = mask_rank(mask, s.shrink * scale, dilate=False)
+    if s.feather:
+        mask = mask.filter(ImageFilter.GaussianBlur(s.feather * scale))
+    if s.black or s.white != 1:
+        mask = mask.point(lambda x: (x - 255 * s.black) / (s.white - s.black))
+    if scale > 1:
+        mask = mask.resize(img.size, Image.Resampling.LANCZOS)
+    img.putalpha(mask)
+    return img

@@ -63,6 +63,10 @@ def run(args):
                 "use_rembg": str(method == "ai").lower(),
             },
         )
+    if args.profile != "fast":
+        if legacy:
+            raise ValueError("use --profile with PixMeld only")
+        cases["ai"][1][0]["cutout"]["model"] = args.profile
     with (
         tempfile.TemporaryDirectory() as temp,
         open(args.log, "w") as out,
@@ -89,11 +93,16 @@ def run(args):
         )
         stop = threading.Event()
         samples = []
+        worker_pids = {}
+        worker_peaks = {}
 
         def sample():
             proc = psutil.Process(server.pid)
             while not stop.wait(0.1):
                 try:
+                    for lane, pid in list(worker_pids.items()):
+                        memory = psutil.Process(pid).memory_info().rss
+                        worker_peaks[lane] = max(worker_peaks.get(lane, 0), memory)
                     samples.append(
                         sum(
                             p.memory_info().rss
@@ -150,6 +159,9 @@ def run(args):
             else:
                 raise RuntimeError("startup timed out")
             report["startup_ms"] = round((time.monotonic() - start) * 1000)
+            if not legacy:
+                workers = client.get("/metrics").json()["workers"]
+                worker_pids.update({w["lane"]: w["pid"] for w in workers})
             for name in cases:
                 cold = render(name)
                 t = time.monotonic()
@@ -170,6 +182,9 @@ def run(args):
                     2 * args.samples / (time.monotonic() - start), 2
                 )
             report["peak_process_tree_rss_mib"] = round(max(samples) / 1024**2)
+            report["peak_worker_rss_mib"] = {
+                lane: round(size / 1024**2) for lane, size in worker_peaks.items()
+            }
             report["samples_per_case"] = args.samples
             return report
         finally:
@@ -185,6 +200,7 @@ def run(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--profile", choices=["fast", "quality"], default="fast")
     p.add_argument("--legacy", help="baseline checkout with a .venv")
     p.add_argument("--port", type=int, default=19403)
     p.add_argument("--samples", type=int, default=10)

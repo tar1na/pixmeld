@@ -28,3 +28,7 @@ For a host upgrade, stop the container, retain the volume, rebuild from the test
 ## Multiple hosts
 
 This release supports one host. The extension points are job submission/claim/completion and artifact reads/writes. For a distributed deployment, implement PostgreSQL claims with expiring leases and attempt fencing, and replace local artifacts with immutable object keys on S3-compatible storage. Publish the result pointer only after upload completes. Preserve the HTTP job contract. Qualify multi-host operation by killing workers on two separate machines, racing retries, and checking ownership, result integrity, expiry, and orphan cleanup. SQLite WAL volumes require a local filesystem.
+
+Set PIXMELD_CORS_ORIGINS to a comma-separated list of exact browser origins (scheme, host and optional port). The default disables cross-origin access. Browser clients may use Authorization, Content-Type and Idempotency-Key. CORS does not grant API access.
+
+Run `pixmeld model fetch fast` or `pixmeld model fetch quality` inside the container. The short form provisions fast. Readiness reports each profile under models; the existing model_provisioned flag reports fast. AI and adaptive recipes use the inference lane. A model worker caches one session and releases it before switching profiles. Provision both for mixed traffic, allow space for the larger cache, and account for the higher measured RSS in the [benchmark report](../bench/README.md).

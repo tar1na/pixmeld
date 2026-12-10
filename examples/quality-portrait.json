@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"portrait.v1","cutout":{"method":"ai","model":"quality","feather":0.4},"layout":{"width":800,"height":600,"background":"#dce4ef","headroom":0.06,"fill_below_headroom":true,"shadow":{"color":"#293547","opacity":0.3,"dx":8,"dy":12,"blur":10}}}],"output":{"format":"webp","lossless":true}}

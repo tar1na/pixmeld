@@ -8,3 +8,5 @@ dist/
 .env
 /samples/
 /thumbnail.jpg
+node_modules/
+/scripts/sdk-smoke/schema.d.ts

@@ -15,9 +15,22 @@ class Spec(BaseModel):
 
 class Resize(Spec):
     op: Literal["resize"] = "resize"
-    width: Size
-    height: Size
+    width: Size | None = None
+    height: Size | None = None
+    shrink_only: bool = False
     fit: Literal["contain", "cover", "stretch"] = "contain"
+
+    @model_validator(mode="after")
+    def check_dimensions(self):
+        if self.width is None and self.height is None:
+            raise ValueError("resize needs at least one dimension")
+        if self.fit != "contain" and (
+            None in (self.width, self.height) or self.shrink_only
+        ):
+            raise ValueError(
+                "cover and stretch require both dimensions and allow upscaling"
+            )
+        return self
 
 
 class Crop(Spec):
@@ -35,11 +48,13 @@ class Flip(Spec):
 
 class Rotate(Spec):
     op: Literal["rotate"] = "rotate"
+    expand: bool = True
     degrees: Annotated[float, Field(ge=-360, le=360)]
 
 
 class Adjust(Spec):
     op: Literal["adjust"] = "adjust"
+    lighten: Annotated[float, Field(ge=-1, le=1)] = 0
     brightness: Annotated[float, Field(ge=0, le=4)] = 1
     contrast: Annotated[float, Field(ge=0, le=4)] = 1
     saturation: Annotated[float, Field(ge=0, le=4)] = 1
@@ -48,19 +63,54 @@ class Adjust(Spec):
 
 class Effect(Spec):
     op: Literal["effect"] = "effect"
-    kind: Literal["invert", "grayscale", "blur", "sharpen", "autocontrast", "denoise"]
+    kind: Literal[
+        "invert",
+        "grayscale",
+        "blur",
+        "sharpen",
+        "autocontrast",
+        "denoise",
+        "edge_outline",
+        "local_contrast",
+        "edge_preserving_denoise",
+    ]
     radius: Annotated[float, Field(ge=0.1, le=25)] = 2
 
 
 class Cutout(Spec):
     op: Literal["cutout"] = "cutout"
-    method: Literal["auto", "chroma", "ai", "alpha"] = "auto"
+    method: Literal["auto", "chroma", "ai", "alpha", "adaptive"] = "auto"
     color: Color | None = None
+    model: Literal["fast", "quality"] = "fast"
+    enhance_contrast: bool = False
+    enhance_edges: bool = False
+    shrink: Annotated[int, Field(ge=0, le=5)] = 0
+    black: Unit = 0
+    white: Unit = 1
+    supersample: Literal[1, 2, 3] = 1
     tolerance: Annotated[int, Field(ge=1, le=220)] = 28
     feather: Annotated[float, Field(ge=0, le=5)] = 0
 
+    @model_validator(mode="after")
+    def check_levels(self):
+        if self.black >= self.white:
+            raise ValueError("black must be below white")
+        if self.method not in ("ai", "adaptive") and (
+            self.model != "fast" or self.enhance_contrast or self.enhance_edges
+        ):
+            raise ValueError(
+                "model and inference preprocessing require ai or adaptive cutout"
+            )
+        return self
+
+
+class Pad(Spec):
+    op: Literal["pad"] = "pad"
+    pixels: Annotated[int, Field(ge=0, le=256)] = 0
+
 
 class Trim(Spec):
+    clean_lower_edge: bool = False
     op: Literal["trim"] = "trim"
     padding: Annotated[int, Field(ge=0, le=256)] = 0
 
@@ -70,10 +120,19 @@ class Tint(Spec):
     color: Color
 
 
+class Shadow(Spec):
+    color: Color = "#000000"
+    opacity: Unit = 0.43
+    dx: Annotated[int, Field(ge=-1024, le=1024)] = 8
+    dy: Annotated[int, Field(ge=-1024, le=1024)] = 12
+    blur: Annotated[float, Field(ge=0, le=100)] = 10
+    spread: Annotated[int, Field(ge=0, le=32)] = 0
+
+
 class Canvas(Spec):
     op: Literal["canvas"] = "canvas"
-    width: Size = 1080
-    height: Size = 1080
+    width: Size | Literal["source", "aspect"] = 1080
+    height: Size | Literal["source", "aspect"] = 1080
     background: Color = "#ffffffff"
     background_asset: Literal["background"] | None = None
     position: Literal[
@@ -87,17 +146,43 @@ class Canvas(Spec):
     ] = "center"
     scale: Annotated[float, Field(gt=0, le=1)] = 0.85
     headroom: Unit | None = None
-    shadow: bool = False
+    margin: Annotated[int, Field(ge=0, le=1024)] = 0
+    fill_below_headroom: bool = False
+    shoulder_crop: Unit | None = None
+    background_fit: Literal["cover", "contain", "stretch"] = "cover"
+    background_opacity: Unit = 1
+    background_blur: Annotated[float, Field(ge=0, le=100)] = 0
+    background_tint: Color | None = None
+    shadow: bool | Shadow = False
+
+    @model_validator(mode="after")
+    def check_layout(self):
+        if self.width == "aspect" and self.height == "aspect":
+            raise ValueError("one canvas dimension must specify a size or source")
+        if self.fill_below_headroom and (self.headroom is None or self.headroom == 1):
+            raise ValueError("fill_below_headroom needs headroom below one")
+        if self.shoulder_crop is not None and not self.position.endswith("-out"):
+            raise ValueError("shoulder_crop requires left-out or right-out")
+        if not self.background_asset and (
+            self.background_tint
+            or self.background_opacity != 1
+            or self.background_blur
+            or self.background_fit != "cover"
+        ):
+            raise ValueError("background adjustments require background_asset")
+        return self
 
 
 class Portrait(Spec):
     op: Literal["portrait.v1"] = "portrait.v1"
     cutout: Cutout = Field(default_factory=lambda: Cutout(method="ai"))
     layout: Canvas = Field(default_factory=Canvas)
+    clean_lower_edge: bool = False
     flip_portrait: bool = False
 
 
 class Logo(Spec):
+    trim: bool = True
     op: Literal["logo.v1"] = "logo.v1"
     cutout: Cutout = Field(default_factory=Cutout)
     padding: Annotated[int, Field(ge=0, le=256)] = 4
@@ -112,18 +197,33 @@ Operation = Annotated[
     | Adjust
     | Effect
     | Cutout
+    | Pad
     | Trim
     | Tint
     | Canvas
     | Portrait
     | Logo,
-    Field(discriminator="op"),
+    Field(
+        discriminator="op",
+        json_schema_extra={
+            "type": "object",
+            "properties": {"op": {"type": "string"}},
+            "required": ["op"],
+        },
+    ),
 ]
 
 
 class Output(Spec):
-    format: Literal["png", "jpeg", "webp", "gif"] = "png"
+    format: Literal["png", "jpeg", "webp", "gif", "auto"] = "png"
+    lossless: bool = False
     quality: Annotated[int, Field(ge=1, le=100)] = 85
+
+    @model_validator(mode="after")
+    def check_lossless(self):
+        if self.lossless and self.format != "webp":
+            raise ValueError("lossless selects the WebP lossless encoder")
+        return self
 
 
 class Recipe(Spec):
@@ -135,13 +235,16 @@ class Recipe(Spec):
         for step in self.operations:
             if isinstance(step, Portrait):
                 yield step.cutout
-                yield Trim()
+                yield Trim(clean_lower_edge=step.clean_lower_edge)
                 if step.flip_portrait:
                     yield Flip()
                 yield step.layout
             elif isinstance(step, Logo):
                 yield step.cutout
-                yield Trim(padding=step.padding)
+                if step.trim:
+                    yield Trim(padding=step.padding)
+                elif step.padding:
+                    yield Pad(pixels=step.padding)
                 if step.color:
                     yield Tint(color=step.color)
             else:
@@ -151,7 +254,10 @@ class Recipe(Spec):
     def lane(self):
         return (
             "model"
-            if any(isinstance(s, Cutout) and s.method == "ai" for s in self.steps())
+            if any(
+                isinstance(s, Cutout) and s.method in ("ai", "adaptive")
+                for s in self.steps()
+            )
             else "image"
         )
 

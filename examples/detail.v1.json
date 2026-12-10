@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"effect","kind":"local_contrast"},{"op":"effect","kind":"sharpen","radius":1.25},{"op":"adjust","saturation":1.08}],"output":{"format":"auto","quality":92}}

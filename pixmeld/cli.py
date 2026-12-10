@@ -6,21 +6,24 @@ import urllib.request
 
 from . import config as cfg
 
-MODEL_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
-MODEL_SHA256 = "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
 
-
-def fetch_model():
-    path = cfg.model_path()
+def fetch_model(profile="fast"):
+    model, digest, size = cfg.MODELS[profile]
+    url = f"https://github.com/danielgatis/rembg/releases/download/v0.0.0/{model}.onnx"
+    path = cfg.model_path(profile)
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         name = f.name
         try:
-            with urllib.request.urlopen(MODEL_URL, timeout=60) as response:
-                data = response.read(6 * 1024**2)
-            if hashlib.sha256(data).hexdigest() != MODEL_SHA256:
+            sha = hashlib.sha256()
+            with urllib.request.urlopen(url, timeout=60) as response:
+                while chunk := response.read(1024**2):
+                    if f.tell() + len(chunk) > size:
+                        raise RuntimeError("model exceeds pinned size")
+                    sha.update(chunk)
+                    f.write(chunk)
+            if f.tell() != size or sha.hexdigest() != digest:
                 raise RuntimeError("model digest mismatch")
-            f.write(data)
             f.flush()
             os.replace(name, path)
         finally:
@@ -35,10 +38,12 @@ def main():
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", default=8000, type=int)
-    commands.add_parser("model").add_argument("action", choices=["fetch"])
+    models = commands.add_parser("model")
+    models.add_argument("action", choices=["fetch"])
+    models.add_argument("profile", nargs="?", choices=cfg.MODELS, default="fast")
     args = parser.parse_args()
     if args.command == "model":
-        fetch_model()
+        fetch_model(args.profile)
     else:
         import uvicorn
 

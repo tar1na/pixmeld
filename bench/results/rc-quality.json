@@ -1,0 +1,34 @@
+{
+  "startup_ms": 664,
+  "thumbnail": {
+    "p50_ms": 120.7,
+    "p95_ms": 127.9,
+    "first_ms": 356,
+    "requests_per_second": 8.8
+  },
+  "logo": {
+    "p50_ms": 39.5,
+    "p95_ms": 68.0,
+    "first_ms": 37,
+    "requests_per_second": 20.25
+  },
+  "chroma": {
+    "p50_ms": 120.1,
+    "p95_ms": 167.1,
+    "first_ms": 150,
+    "requests_per_second": 7.89
+  },
+  "ai": {
+    "p50_ms": 1415.1,
+    "p95_ms": 1610.1,
+    "first_ms": 2408,
+    "requests_per_second": 0.69
+  },
+  "mixed_thumbnail": {
+    "p50_ms": 107.2,
+    "p95_ms": 123.0
+  },
+  "mixed_requests_per_second": 1.4,
+  "peak_process_tree_rss_mib": 1777,
+  "samples_per_case": 10
+}

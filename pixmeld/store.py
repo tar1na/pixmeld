@@ -68,11 +68,27 @@ class Store:
         with self.connect(True) as db:
             if idem:
                 prev = db.execute(
-                    "SELECT id,digest FROM jobs WHERE owner=? AND idem=?", (owner, idem)
+                    "SELECT id,digest,recipe FROM jobs WHERE owner=? AND idem=?",
+                    (owner, idem),
                 ).fetchone()
                 if prev:
                     if prev["digest"] != digest:
-                        raise Conflict
+                        # Additive schema defaults can change canonical JSON across upgrades.
+                        previous_digest = hashlib.sha256(
+                            b"".join(
+                                hashlib.sha256(p).digest()
+                                for p in (
+                                    data,
+                                    background or b"",
+                                    prev["recipe"].encode(),
+                                )
+                            )
+                        ).hexdigest()
+                        if (
+                            previous_digest != prev["digest"]
+                            or recipe.model_validate_json(prev["recipe"]) != recipe
+                        ):
+                            raise Conflict
                     return prev["id"]
             count = db.execute(
                 "SELECT count(*) FROM jobs WHERE lane=? AND status IN ('queued','running')",
@@ -129,7 +145,7 @@ class Store:
             )
             return dict(row) | {"attempt": attempt}
 
-    def finish(self, job, data, error, code, elapsed):
+    def finish(self, job, data, error, code, elapsed, fmt=None):
         key = job["id"]
         folder = self.files / key
         with self.connect(True) as db:
@@ -144,7 +160,9 @@ class Store:
                 return
             name = None
             if data is not None:
-                name = "result." + json.loads(job["recipe"])["output"]["format"]
+                name = "result." + (
+                    fmt or json.loads(job["recipe"])["output"]["format"]
+                )
                 tmp = folder / "writing"
                 tmp.write_bytes(data)
                 os.replace(tmp, folder / name)

@@ -3,9 +3,8 @@
 import io
 import math
 import time
-from functools import lru_cache
+from dataclasses import dataclass
 
-import numpy as np
 import pyvips
 from PIL import (
     Image,
@@ -19,6 +18,10 @@ from PIL import (
 )
 
 from . import config as cfg
+from .encoding import encode_native
+from .layout import compose
+from .masks import clean_bounds, matte
+from .pixels import BadImage, ModelUnavailable, budget, native, resize
 from .recipe import (
     Adjust,
     Canvas,
@@ -26,29 +29,12 @@ from .recipe import (
     Cutout,
     Effect,
     Flip,
+    Pad,
     Resize,
     Rotate,
     Tint,
     Trim,
 )
-
-
-class BadImage(ValueError):
-    pass
-
-
-class ModelUnavailable(RuntimeError):
-    pass
-
-
-def budget(w, h, frames=1):
-    # Peak estimate includes RGBA intermediates, float mask scratch and frame retention.
-    if (
-        min(w, h) < 1
-        or w * h > cfg.MAX_PIXELS
-        or w * h * (40 + 8 * frames) > cfg.MAX_MEMORY
-    ):
-        raise BadImage("image exceeds the pixel or working-memory limit")
 
 
 def decode(data):
@@ -93,85 +79,10 @@ def normalize(img):
     return rgba
 
 
-def native(img):
-    return pyvips.Image.new_from_memory(
-        img.tobytes(), img.width, img.height, 4, "uchar"
-    ).copy(interpretation="srgb")
-
-
-def resize(img, w, h, fit):
-    budget(w, h)
-    v = native(img).thumbnail_image(
-        w,
-        height=h,
-        size="force" if fit == "stretch" else "both",
-        crop="centre" if fit == "cover" else "none",
-    )
-    return Image.frombytes("RGBA", (v.width, v.height), v.write_to_memory())
-
-
-@lru_cache(maxsize=1)
-def model():
-    if not cfg.model_path().is_file():
-        raise ModelUnavailable("provision the model with 'pixmeld model fetch'")
-    try:
-        import onnxruntime as ort
-    except ImportError as e:
-        raise ModelUnavailable("install pixmeld[ai] to enable AI cutouts") from e
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = cfg.integer("NATIVE_THREADS", 1)
-    opts.inter_op_num_threads = 1
-    return ort.InferenceSession(
-        str(cfg.model_path()), sess_options=opts, providers=["CPUExecutionProvider"]
-    )
-
-
-def predict_mask(img):
-    # U2NETP input and output convention from rembg (see licenses/rembg-MIT.txt).
-    rgb = np.asarray(img.convert("RGB").resize((320, 320), Image.Resampling.LANCZOS))
-    pixels = rgb / max(int(rgb.max()), 1)
-    tensor = (
-        ((pixels - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225])
-        .transpose(2, 0, 1)[None]
-        .astype("float32")
-    )
-    session = model()
-    output = session.run(
-        [session.get_outputs()[0].name], {session.get_inputs()[0].name: tensor}
-    )[0][0, 0]
-    span = float(np.ptp(output))
-    values = (output - output.min()) / span if span else np.zeros_like(output)
-    return Image.fromarray((values * 255).astype("uint8")).resize(
-        img.size, Image.Resampling.LANCZOS
-    )
-
-
-def matte(img, s):
-    alpha = img.getchannel("A")
-    if s.method == "ai":
-        mask = predict_mask(img)
-    elif s.method == "chroma" or (s.method == "auto" and alpha.getextrema()[0] == 255):
-        # Estimate a flat background from corners. Keep signed channel distances.
-        rgb = np.asarray(img)[:, :, :3]
-        corners = [rgb[0, 0], rgb[-1, 0], rgb[0, -1], rgb[-1, -1]]
-        bg = ImageColor.getrgb(s.color)[:3] if s.color else np.median(corners, axis=0)
-        diff = rgb.astype("float32") - np.asarray(bg, dtype="float32")
-        d = np.sqrt(np.einsum("ijk,ijk->ij", diff, diff))
-        mask = Image.fromarray(
-            (np.clip((d - s.tolerance) / s.tolerance, 0, 1) * 255).astype("uint8")
-        )
-    else:
-        mask = Image.new("L", img.size, 255)
-    alpha = ImageChops.multiply(alpha, mask)
-    if s.feather:
-        alpha = alpha.filter(ImageFilter.GaussianBlur(s.feather))
-    img.putalpha(alpha)
-    return img
-
-
-def apply(img, s, bg):
+def apply(img, s, bg, source_size):
     if isinstance(s, Resize):
-        return resize(img, s.width, s.height, s.fit)
+        w, h = resize_box(s, img.size)
+        return resize(img, w, h, s.fit)
     if isinstance(s, Crop):
         if s.x + s.width > img.width or s.y + s.height > img.height:
             raise BadImage("crop exceeds image bounds")
@@ -186,11 +97,11 @@ def apply(img, s, bg):
             math.ceil(abs(img.width * math.sin(rad)) + abs(img.height * math.cos(rad)))
             + 2,
         )
-        return img.rotate(s.degrees, Image.Resampling.BICUBIC, expand=True)
+        return img.rotate(s.degrees, Image.Resampling.BICUBIC, expand=s.expand)
     if isinstance(s, Cutout):
         return matte(img, s)
     if isinstance(s, Trim):
-        bounds = img.getchannel("A").getbbox()
+        bounds = clean_bounds(img.getchannel("A"), s.clean_lower_edge)
         if bounds is None:
             raise BadImage("no visible subject")
         budget(
@@ -198,39 +109,10 @@ def apply(img, s, bg):
         )
         return ImageOps.expand(img.crop(bounds), border=s.padding, fill=(0, 0, 0, 0))
     if isinstance(s, Canvas):
-        budget(s.width, s.height)
-        if s.background_asset and bg is None:
-            raise BadImage("recipe requires a background asset")
-        canvas = (
-            resize(bg, s.width, s.height, "cover")
-            if s.background_asset
-            else Image.new("RGBA", (s.width, s.height), s.background)
-        )
-        subject = resize(img, s.width, max(1, round(s.height * s.scale)), "contain")
-        x = (s.width - subject.width) // 2
-        if "left" in s.position:
-            x = 0
-        if "right" in s.position:
-            x = s.width - subject.width
-        if s.position.endswith("-out"):
-            x += round(subject.width * 0.15) * (-1 if "left" in s.position else 1)
-        y = (
-            s.height - subject.height
-            if s.position.startswith("bottom")
-            else (s.height - subject.height) // 2
-        )
-        if s.headroom is not None:
-            y = round(s.height * s.headroom)
-        if s.shadow:
-            shadow = Image.new("RGBA", canvas.size)
-            shadow.paste(
-                (0, 0, 0, 110),
-                (x + 8, y + 12, x + 8 + subject.width, y + 12 + subject.height),
-                subject.getchannel("A"),
-            )
-            canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(10)))
-        canvas.alpha_composite(subject, (x, y))
-        return canvas
+        return compose(img, s, bg, source_size)
+    if isinstance(s, Pad):
+        budget(img.width + 2 * s.pixels, img.height + 2 * s.pixels)
+        return ImageOps.expand(img, border=s.pixels, fill=(0, 0, 0, 0))
     alpha = img.getchannel("A")
     rgb = img.convert("RGB")
     if isinstance(s, Tint):
@@ -244,6 +126,8 @@ def apply(img, s, bg):
         ):
             if value != 1:
                 rgb = enhancer(rgb).enhance(value)
+        if s.lighten:
+            rgb = rgb.point(lambda x: round(x + 255 * s.lighten))
         alpha = alpha.point(lambda x: x * s.opacity)
     elif isinstance(s, Effect):
         if s.kind == "blur":
@@ -252,21 +136,77 @@ def apply(img, s, bg):
                 .filter(ImageFilter.GaussianBlur(s.radius))
                 .convert("RGBA")
             )
+        if s.kind == "local_contrast":
+            # Equalize perceptual lightness without equalizing hue channels separately.
+            v = native(img).extract_band(0, n=3).colourspace("lab")
+            lightness = (
+                v[0]
+                .linear(2.55, 0)
+                .cast("uchar")
+                .hist_local(min(31, img.width), min(31, img.height), max_slope=2)
+                .linear(1 / 2.55, 0)
+            )
+            enhanced = (
+                lightness.bandjoin([v[1], v[2]])
+                .copy(interpretation="lab")
+                .colourspace("srgb")
+                .cast("uchar")
+            )
+            rgb = Image.blend(
+                rgb, Image.frombytes("RGB", img.size, enhanced.write_to_memory()), 0.4
+            )
+            rgb.putalpha(alpha)
+            return rgb
+        if s.kind == "edge_preserving_denoise":
+            smooth = rgb.filter(ImageFilter.MedianFilter(3))
+            delta = (
+                ImageChops.difference(rgb, smooth)
+                .convert("L")
+                .point(lambda x: min(255, 8 * x))
+            )
+            rgb = Image.composite(rgb, smooth, delta)
+            rgb.putalpha(alpha)
+            return rgb
         rgb = {
             "invert": ImageOps.invert,
             "grayscale": lambda im: ImageOps.grayscale(im).convert("RGB"),
             "autocontrast": ImageOps.autocontrast,
             "sharpen": lambda im: im.filter(ImageFilter.UnsharpMask(s.radius)),
             "denoise": lambda im: im.filter(ImageFilter.MedianFilter(3)),
+            "edge_outline": lambda im: ImageOps.autocontrast(
+                im.filter(ImageFilter.FIND_EDGES)
+            ),
         }[s.kind](rgb)
+    else:
+        raise TypeError(f"unhandled recipe operation {type(s).__name__}")
     rgb.putalpha(alpha)
     return rgb
 
 
+def resize_box(step, size):
+    sw, sh = size
+    w = step.width or max(1, round(step.height * sw / sh))
+    h = step.height or max(1, round(step.width * sh / sw))
+    if step.shrink_only:
+        w, h = min(w, sw), min(h, sh)
+    budget(w, h)
+    return w, h
+
+
+@dataclass(frozen=True)
+class Rendered:
+    data: bytes
+    format: str
+
+
 def render(data, recipe, background=None, timings=None):
+    return render_result(data, recipe, background, timings).data
+
+
+def render_result(data, recipe, background=None, timings=None):
     try:
         return _render(data, recipe, background, timings if timings is not None else {})
-    except (OSError, ValueError, RuntimeError) as e:
+    except (OSError, ValueError, RuntimeError, pyvips.Error) as e:
         if isinstance(e, (BadImage, ModelUnavailable)):
             raise
         raise BadImage("image could not be decoded or transformed") from e
@@ -289,18 +229,21 @@ def _render(data, recipe, background, timings):
             and fmt in ("png", "jpeg", "webp")
         ):
             step = steps[0]
-            budget(step.width, step.height)
+            oriented_size = (
+                src.size[::-1] if src.getexif().get(274) in (5, 6, 7, 8) else src.size
+            )
+            w, h = resize_box(step, oriented_size)
             start = time.monotonic()
             v = pyvips.Image.thumbnail_buffer(
                 data,
-                step.width,
-                height=step.height,
+                w,
+                height=h,
                 crop="centre" if step.fit == "cover" else "none",
                 size="force" if step.fit == "stretch" else "both",
             )
-            out = encode_native(v, fmt, recipe.output.quality)
+            out = encode_native(v, fmt, recipe.output.quality, recipe.output.lossless)
             timings["resize_encode"] = time.monotonic() - start
-            return out
+            return Rendered(out, fmt)
         frames = []
         durations = []
         loop = src.info.get("loop")
@@ -313,9 +256,10 @@ def _render(data, recipe, background, timings):
                 raise BadImage("too many animation frames")
             budget(*src.size, index + 1)
             img = normalize(src)
+            source_size = img.size
             for s in steps:
                 start = time.monotonic()
-                img = apply(img, s, bg)
+                img = apply(img, s, bg, source_size)
                 timings[s.op] = timings.get(s.op, 0) + time.monotonic() - start
                 budget(*img.size, index + 1)
             if fmt != "gif":
@@ -336,21 +280,11 @@ def _render(data, recipe, background, timings):
             )
             out = dest.getvalue()
         else:
-            out = encode_native(native(img), fmt, recipe.output.quality)
+            if fmt == "auto":
+                fmt = "jpeg" if img.getchannel("A").getextrema()[0] == 255 else "png"
+            out = encode_native(
+                native(img), fmt, recipe.output.quality, recipe.output.lossless
+            )
         if len(out) > cfg.MAX_OUTPUT:
             raise BadImage("encoded output exceeds configured limit")
-        return out
-
-
-def encode_native(v, fmt, quality):
-    if fmt == "jpeg":
-        if v.hasalpha():
-            v = v.flatten(background=[255, 255, 255])
-        data = v.jpegsave_buffer(Q=quality, strip=True)
-    elif fmt == "webp":
-        data = v.webpsave_buffer(Q=quality, strip=True)
-    else:
-        data = v.pngsave_buffer(strip=True)
-    if len(data) > cfg.MAX_OUTPUT:
-        raise BadImage("encoded output exceeds configured limit")
-    return data
+        return Rendered(out, fmt)

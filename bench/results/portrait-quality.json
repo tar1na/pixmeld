@@ -1,0 +1,74 @@
+{
+  "fast": {
+    "cases": {
+      "daley": {
+        "iou": 0.9944,
+        "boundary_f1": 0.9566
+      },
+      "harris": {
+        "iou": 0.9918,
+        "boundary_f1": 0.9317
+      },
+      "joplin": {
+        "iou": 0.9915,
+        "boundary_f1": 1.0
+      },
+      "powell": {
+        "iou": 0.7729,
+        "boundary_f1": 0.6471
+      }
+    },
+    "mean": {
+      "iou": 0.9376,
+      "boundary_f1": 0.8839
+    }
+  },
+  "quality": {
+    "cases": {
+      "daley": {
+        "iou": 0.8906,
+        "boundary_f1": 0.8207
+      },
+      "harris": {
+        "iou": 0.9911,
+        "boundary_f1": 0.9495
+      },
+      "joplin": {
+        "iou": 0.9946,
+        "boundary_f1": 1.0
+      },
+      "powell": {
+        "iou": 0.8023,
+        "boundary_f1": 0.7348
+      }
+    },
+    "mean": {
+      "iou": 0.9197,
+      "boundary_f1": 0.8762
+    }
+  },
+  "original": {
+    "cases": {
+      "daley": {
+        "iou": 0.5966,
+        "boundary_f1": 0.7433
+      },
+      "harris": {
+        "iou": 0.9803,
+        "boundary_f1": 0.7663
+      },
+      "joplin": {
+        "iou": 0.9935,
+        "boundary_f1": 1.0
+      },
+      "powell": {
+        "iou": 0.8006,
+        "boundary_f1": 0.6848
+      }
+    },
+    "mean": {
+      "iou": 0.8428,
+      "boundary_f1": 0.7986
+    }
+  }
+}

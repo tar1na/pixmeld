@@ -29,7 +29,7 @@ def worker(path, lane, heartbeat):
         os.environ[name] = os.getenv("PIXMELD_NATIVE_THREADS", "1")
     import pyvips
 
-    from .engine import BadImage, ModelUnavailable, render
+    from .engine import BadImage, ModelUnavailable, render_result
 
     pyvips.cache_set_max(0)  # Keep request pixels out of the global operation cache.
     store = Store(path)
@@ -44,16 +44,18 @@ def worker(path, lane, heartbeat):
         folder = store.files / job["id"]
         data = error = None
         timings = {}
+        fmt = None
         code = 200
         try:
             recipe = Recipe.model_validate_json(job["recipe"])
             bg = folder / "background"
-            data = render(
+            encoded = render_result(
                 (folder / "source").read_bytes(),
                 recipe,
                 bg.read_bytes() if bg.exists() else None,
                 timings,
             )
+            data, fmt = encoded.data, encoded.format
         except BadImage as exc:
             code, error = 422, str(exc)
         except ModelUnavailable as exc:
@@ -64,7 +66,7 @@ def worker(path, lane, heartbeat):
                 "worker_error", kind=type(exc).__name__, message=str(exc), job=job["id"]
             )
         elapsed = time.monotonic() - start
-        store.finish(job, data, error, code, elapsed)
+        store.finish(job, data, error, code, elapsed, fmt)
         log(
             "render",
             job=job["id"],
