@@ -2,6 +2,8 @@
 
 PixMeld turns a photo and a JSON recipe into a finished image. Use it to make thumbnails, cut out portraits, clean up transparent logos, or render the first page of a PDF. Run it on a single CPU server with one container and a persistent volume.
 
+For the prebuilt private pilot, use the [standalone deployment guide](deploy/README.md). The kit supports local installation and a shared HTTPS server.
+
 ## Try it
 
 From a checkout, run:
@@ -77,4 +79,4 @@ Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE
 
 [Capability map](docs/parity.md) · [Portrait comparison](bench/quality-report.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts)
 
-[RC3 release notes, artifact verification, and rollback](docs/release-notes.md)
+[Release notes, artifact verification, and rollback](docs/release-notes.md)

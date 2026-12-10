@@ -1,0 +1,42 @@
+name: pixmeld-shared
+services:
+  pixmeld:
+    image: '@PIXMELD_IMAGE@'
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    secrets: [pixmeld_keys]
+    volumes: ['pixmeld-data:/data']
+    environment:
+      PIXMELD_REQUIRE_AUTH: '1'
+      PIXMELD_API_KEYS_FILE: /run/secrets/pixmeld_keys
+      PIXMELD_REQUIRED_MODELS: ${PIXMELD_REQUIRED_MODELS:-}
+  proxy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      pixmeld:
+        condition: service_healthy
+    environment:
+      PIXMELD_DOMAIN: ${PIXMELD_DOMAIN:?Set PIXMELD_DOMAIN to your DNS hostname}
+    ports: ['80:80', '443:443']
+    volumes: ['caddy-data:/data','caddy-config:/config']
+    configs:
+      - source: proxy_config
+        target: /etc/caddy/Caddyfile
+configs:
+  proxy_config:
+    content: |
+      {$$PIXMELD_DOMAIN} {
+        request_body {
+          max_size 22MB
+        }
+        reverse_proxy pixmeld:8000
+      }
+secrets:
+  pixmeld_keys:
+    file: ${PIXMELD_KEYS_PATH:-./secrets/api_keys}
+volumes:
+  pixmeld-data:
+  caddy-data:
+  caddy-config:

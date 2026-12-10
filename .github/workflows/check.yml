@@ -1,5 +1,13 @@
 name: Release checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_pilot:
+        description: Publish the tested Linux amd64 image to private GHCR
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -18,14 +26,32 @@ jobs:
       - run: uv run --no-sync pytest -q
       - run: uv build
   container:
-    runs-on: ubuntu-latest
     env:
+      PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private }}
       PIXMELD_REVISION: ${{ github.sha }}
+    outputs:
+      tested_id: ${{ steps.tested.outputs.id }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - run: docker compose up --build --wait --wait-timeout 180
+      - if: env.PILOT == 'true'
+        uses: docker/setup-buildx-action@v3
+      - if: env.PILOT == 'true'
+        name: Build once with dependency and source attestations
+        run: |
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          docker buildx build --platform linux/amd64 --provenance=mode=max --sbom=true \
+            --build-arg "PIXMELD_REVISION=$GITHUB_SHA" -t "pixmeld-tested:$GITHUB_SHA" \
+            --output "type=oci,dest=$RUNNER_TEMP/pixmeld.oci.tar" .
+          skopeo copy "oci-archive:$RUNNER_TEMP/pixmeld.oci.tar" "docker-daemon:pixmeld-tested:$GITHUB_SHA"
+          printf 'services:\n  pixmeld:\n    image: pixmeld-tested:%s\n' "$GITHUB_SHA" > compose.override.yaml
+          docker compose up --no-build --wait --wait-timeout 180
+      - if: env.PILOT != 'true'
+        run: docker compose up --build --wait --wait-timeout 180
+      - id: tested
+        run: echo "id=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q pixmeld)")" >> "$GITHUB_OUTPUT"
       - name: Exercise the documented recipes in the production container
         run: |
           docker compose exec -T pixmeld sh -c 'test "$(id -u)" -ne 0'
@@ -57,12 +83,20 @@ jobs:
           candidate=$(docker compose images -q pixmeld)
           donor=$(docker compose ps -q pixmeld)
           curl -fsS http://localhost:8000/source | jq -e --arg sha "$GITHUB_SHA" '.source | endswith($sha + ".tar.gz")'
-          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:rc2 --candidate "$candidate" --model-source "$donor" --version 0.2.0rc3 > "$RUNNER_TEMP/rehearsal.json"
+          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:rc2 --candidate "$candidate" --model-source "$donor" --version 0.2.0rc4 > "$RUNNER_TEMP/rehearsal.json"
           cat "$RUNNER_TEMP/rehearsal.json"
       - uses: actions/upload-artifact@v4
         with:
           name: rehearsal-report
           path: ${{ runner.temp }}/rehearsal.json
+          if-no-files-found: error
+      - if: env.PILOT == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-oci
+          path: ${{ runner.temp }}/pixmeld.oci.tar
+          compression-level: 0
+          retention-days: 1
           if-no-files-found: error
       - if: failure()
         run: docker compose logs --tail 100
@@ -110,5 +144,34 @@ jobs:
         with:
           name: pixmeld-release-${{ github.sha }}
           path: ${{ runner.temp }}/pixmeld-stage/
+          if-no-files-found: error
+          retention-days: 30
+
+  pilot:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private
+    needs: [container, stage]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-oci
+          path: ${{ runner.temp }}/oci
+      - name: Publish test-verified digest and extract build attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_IMAGE_ID: ${{ needs.container.outputs.tested_id }}
+        run: |
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/pilot-kit"
+      - name: Smoke-test both standalone deployments on a fresh runner
+        run: bash scripts/pilot-verify.sh "$RUNNER_TEMP/pilot-kit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixmeld-deployment-kit-${{ github.sha }}
+          path: ${{ runner.temp }}/pilot-kit/
           if-no-files-found: error
           retention-days: 30

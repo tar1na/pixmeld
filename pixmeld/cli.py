@@ -41,7 +41,27 @@ def main():
     models = commands.add_parser("model")
     models.add_argument("action", choices=["fetch"])
     models.add_argument("profile", nargs="?", choices=cfg.MODELS, default="fast")
+    check_cmd = commands.add_parser(
+        "preflight", help="verify storage, credentials and required model files"
+    )
+    check_cmd.add_argument("--require-auth", action="store_true")
+    check_cmd.add_argument(
+        "--require-model", action="append", choices=cfg.MODELS, default=[]
+    )
     args = parser.parse_args()
+    if args.command == "preflight":
+        from .preflight import DeploymentError, check
+
+        try:
+            keys = check(
+                require_auth=args.require_auth, required_models=args.require_model
+            )
+        except DeploymentError as exc:
+            parser.exit(1, f"Preflight failed: {exc}\n")
+        print(
+            f"Preflight passed: data volume writable, authentication {'enabled' if keys else 'disabled'}, required model checks passed."
+        )
+        return
     if args.command == "model":
         fetch_model(args.profile)
     else:

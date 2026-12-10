@@ -18,6 +18,7 @@ from . import config as cfg
 from .contract import BINARY, BODY, JobStatus, RemoteRequest, errors, install_contract
 from .endpoints import TASKS, Task
 from .model_files import inspect_model
+from .preflight import check as deployment_check
 from .recipe import Output, Recipe
 from .remote import fetch
 from .store import Conflict, Full, Store
@@ -26,13 +27,9 @@ from .workers import Supervisor, log
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.keys = deployment_check()
     store = Store(cfg.root())
     app.state.store = store
-    app.state.keys = [
-        x.strip()
-        for x in os.environ.get("PIXMELD_API_KEYS", "").split(",")
-        if x.strip()
-    ]
     app.state.ingress = asyncio.Semaphore(cfg.integer("INGRESS", 8))
     app.state.workers = Supervisor(store)
     await app.state.workers.start()
@@ -44,7 +41,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="PixMeld",
-    version="0.2.0rc3",
+    version="0.2.0rc4",
     license_info={"name": "GNU AGPLv3", "identifier": "AGPL-3.0-only"},
     lifespan=lifespan,
 )
