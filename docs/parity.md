@@ -1,6 +1,6 @@
 # Original API capability map
 
-Reference source: image-processing at 0ab20d3. PixMeld comparison release: 8c37ae1. All examples below are operations inside the same v1 recipe. Submit them to /v1/render or /v1/jobs. Upload and URL variants use the same executor. JSON URLs require the remote-fetch setting; multipart uploads work offline.
+Reference source: image-processing at 0ab20d3. PixMeld comparison release: 8c37ae1. All examples below are operations inside the same v1 recipe. Submit them to /v1/render or /v1/jobs. Single tasks also have [named endpoints](image-endpoints.md). Upload and URL variants use the same executor. JSON URLs require the remote-fetch setting; multipart uploads work offline.
 
 | Original operation or control | PixMeld expression | Acceptance reference |
 |---|---|---|
@@ -8,7 +8,7 @@ Reference source: image-processing at 0ab20d3. PixMeld comparison release: 8c37a
 | Coordinate crop, rotate with optional expand, flip horizontal/vertical/both | crop, rotate.expand, flip; chain two flips for both axes | Operation coverage, orientation and bounds tests |
 | Grayscale, invert, gaussian blur, contrast, brightness, lighten, opacity | effect or adjust; lighten is additive in normalized RGB units, brightness is multiplicative | RGBA colors and unchanged alpha; lossless pixel test |
 | Enhance, enhance-wand, advanced-filter (including URL versions) | [Photo](../examples/photo.v1.json), [detail](../examples/detail.v1.json), [denoise and local contrast](../examples/denoise.v1.json), or [edge outlines](../examples/edge-outline.json) | Faded, original, and noisy dark variants of the Powell photograph; see quality report |
-| AI remove-background; dark-subject enhancement, edge detection, aggressiveness, crop and crop margin | cutout with fast/quality model, enhance_contrast, enhance_edges, black/white levels and shrink; append trim with padding | Real portrait references, model tests and HTTP container check |
+| AI remove-background; dark-subject enhancement, edge detection, aggressiveness, crop and crop margin | cutout with fast/quality model, enhance_contrast, enhance_edges, black/white levels and shrink; close_radius for mask gaps; trim.region=largest, margin to retain source context and padding for new transparent border | Real portrait references, side-speck crop, soft-alpha gap, model and container tests |
 | Logo detection, color key, fuzz, ML override and existing alpha | cutout auto, adaptive, chroma, ai or alpha; color and tolerance | Flat, transparent and variable borders; preserve original colors and holes |
 | Logo shrink, blur, levels and supersampling; preserve canvas, crop, margin | cutout shrink/feather/black/white/supersample; logo.v1 trim and padding, or trim and pad primitives | Small lettering, independent padding, supersampling limits |
 | Original, grayscale, solid white/black logo | logo.v1 then optional grayscale; set logo color to white, black or another RGBA color | Alpha and hole preservation; WebP lossless round trip |

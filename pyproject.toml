@@ -1,13 +1,25 @@
 [project]
 name = "pixmeld"
-version = "0.2.0rc1"
+version = "0.2.0rc2"
 description = "Self-hosted recipe-driven image processing"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 authors = [{name="Teemu Arina"}]
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*.txt"]
-dependencies = ["fastapi>=0.116", "uvicorn>=0.35", "python-multipart>=0.0.20", "pillow>=11", "numpy>=1.26,<2.3", "pyvips[binary]>=3", "pymupdf>=1.25", "certifi","urllib3>=2.5", "psutil>=6"]
+dependencies = [
+    "fastapi>=0.116",
+    "uvicorn>=0.35",
+    "python-multipart>=0.0.20",
+    "pillow>=11",
+    "numpy>=1.26,<2.3",
+    "pyvips[binary]>=3",
+    "pymupdf>=1.25",
+    "certifi",
+    "urllib3>=2.5",
+    "psutil>=6",
+    "scipy>=1.11,<2",
+]
 [project.optional-dependencies]
 ai = ["onnxruntime>=1.20"]
 [dependency-groups]

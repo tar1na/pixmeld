@@ -20,11 +20,12 @@ from PIL import (
 from . import config as cfg
 from .encoding import encode_native
 from .layout import compose
-from .masks import clean_bounds, matte
+from .masks import clean_bounds, close_mask, matte
 from .pixels import BadImage, ModelUnavailable, budget, native, resize
 from .recipe import (
     Adjust,
     Canvas,
+    CloseMask,
     Crop,
     Cutout,
     Effect,
@@ -100,10 +101,23 @@ def apply(img, s, bg, source_size):
         return img.rotate(s.degrees, Image.Resampling.BICUBIC, expand=s.expand)
     if isinstance(s, Cutout):
         return matte(img, s)
+    if isinstance(s, CloseMask):
+        img.putalpha(close_mask(img.getchannel("A"), s.radius))
+        return img
     if isinstance(s, Trim):
-        bounds = clean_bounds(img.getchannel("A"), s.clean_lower_edge)
+        bounds = clean_bounds(img.getchannel("A"), s.clean_lower_edge, s.region)
+        if bounds is None and s.region == "largest":
+            bounds = (0, 0, img.width, img.height)
         if bounds is None:
             raise BadImage("no visible subject")
+        if s.margin:
+            x, y, right, bottom = bounds
+            bounds = (
+                max(0, x - s.margin),
+                max(0, y - s.margin),
+                min(img.width, right + s.margin),
+                min(img.height, bottom + s.margin),
+            )
         budget(
             bounds[2] - bounds[0] + 2 * s.padding, bounds[3] - bounds[1] + 2 * s.padding
         )

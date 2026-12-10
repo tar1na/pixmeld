@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Size = Annotated[int, Field(ge=1, le=8192)]
 Unit = Annotated[float, Field(ge=0, le=1)]
+Region = Literal["all", "largest"]
 Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")]
 
 
@@ -84,6 +85,7 @@ class Cutout(Spec):
     model: Literal["fast", "quality"] = "fast"
     enhance_contrast: bool = False
     enhance_edges: bool = False
+    close_radius: Annotated[int, Field(ge=0, le=5)] = 0
     shrink: Annotated[int, Field(ge=0, le=5)] = 0
     black: Unit = 0
     white: Unit = 1
@@ -109,7 +111,14 @@ class Pad(Spec):
     pixels: Annotated[int, Field(ge=0, le=256)] = 0
 
 
+class CloseMask(Spec):
+    op: Literal["close_mask"] = "close_mask"
+    radius: Annotated[int, Field(ge=1, le=5)] = 1
+
+
 class Trim(Spec):
+    region: Region = "all"
+    margin: Annotated[int, Field(ge=0, le=256)] = 0
     clean_lower_edge: bool = False
     op: Literal["trim"] = "trim"
     padding: Annotated[int, Field(ge=0, le=256)] = 0
@@ -174,6 +183,7 @@ class Canvas(Spec):
 
 
 class Portrait(Spec):
+    trim_region: Region = "all"
     op: Literal["portrait.v1"] = "portrait.v1"
     cutout: Cutout = Field(default_factory=lambda: Cutout(method="ai"))
     layout: Canvas = Field(default_factory=Canvas)
@@ -182,11 +192,42 @@ class Portrait(Spec):
 
 
 class Logo(Spec):
+    trim_region: Region = "all"
     trim: bool = True
     op: Literal["logo.v1"] = "logo.v1"
     cutout: Cutout = Field(default_factory=Cutout)
     padding: Annotated[int, Field(ge=0, le=256)] = 4
     color: Color | None = None
+
+
+class BackgroundCutout(Cutout):
+    method: Literal["auto", "chroma", "ai", "alpha", "adaptive"] = "ai"
+    close_radius: Annotated[int, Field(ge=0, le=5)] = 1
+
+
+class BackgroundRemoval(Spec):
+    op: Literal["remove-background.v1"] = "remove-background.v1"
+    cutout: BackgroundCutout = Field(default_factory=BackgroundCutout)
+    trim: Trim | None = Field(default_factory=lambda: Trim(region="largest"))
+
+
+class Enhance(Spec):
+    op: Literal["enhance.v1"] = "enhance.v1"
+    style: Literal["photo", "detail", "denoise", "outline"] = "photo"
+
+    def steps(self):
+        if self.style == "photo":
+            yield Adjust(contrast=1.2, saturation=1.1)
+            yield Effect(kind="sharpen", radius=0.65)
+        elif self.style == "detail":
+            yield Effect(kind="local_contrast")
+            yield Effect(kind="sharpen", radius=1.25)
+            yield Adjust(saturation=1.08)
+        else:
+            yield Effect(kind="edge_preserving_denoise")
+            yield Effect(
+                kind="local_contrast" if self.style == "denoise" else "edge_outline"
+            )
 
 
 Operation = Annotated[
@@ -197,6 +238,9 @@ Operation = Annotated[
     | Adjust
     | Effect
     | Cutout
+    | BackgroundRemoval
+    | Enhance
+    | CloseMask
     | Pad
     | Trim
     | Tint
@@ -235,18 +279,26 @@ class Recipe(Spec):
         for step in self.operations:
             if isinstance(step, Portrait):
                 yield step.cutout
-                yield Trim(clean_lower_edge=step.clean_lower_edge)
+                yield Trim(
+                    region=step.trim_region, clean_lower_edge=step.clean_lower_edge
+                )
                 if step.flip_portrait:
                     yield Flip()
                 yield step.layout
             elif isinstance(step, Logo):
                 yield step.cutout
                 if step.trim:
-                    yield Trim(padding=step.padding)
+                    yield Trim(region=step.trim_region, padding=step.padding)
                 elif step.padding:
                     yield Pad(pixels=step.padding)
                 if step.color:
                     yield Tint(color=step.color)
+            elif isinstance(step, BackgroundRemoval):
+                yield step.cutout
+                if step.trim is not None:
+                    yield step.trim
+            elif isinstance(step, Enhance):
+                yield from step.steps()
             else:
                 yield step
 

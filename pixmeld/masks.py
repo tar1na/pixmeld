@@ -53,7 +53,30 @@ def predict_mask(img, profile="fast"):
     )
 
 
-def clean_bounds(alpha, clean_lower_edge):
+def close_mask(alpha, radius):
+    """Grayscale closing with a disk: radius one matches the original cross."""
+    from scipy import ndimage
+
+    y, x = np.ogrid[-radius : radius + 1, -radius : radius + 1]
+    result = ndimage.grey_closing(
+        np.asarray(alpha), footprint=x * x + y * y <= radius * radius, mode="nearest"
+    )
+    return Image.fromarray(result)
+
+
+def clean_bounds(alpha, clean_lower_edge, region="all"):
+    if region == "largest" and alpha.getextrema()[0] == 0:
+        from scipy import ndimage
+
+        labels, count = ndimage.label(
+            np.asarray(alpha) > 0, structure=np.ones((3, 3), dtype=bool)
+        )
+        if not count:
+            return None
+        if count > 1:
+            # argmax returns the first raster-order component in an area tie.
+            largest = int(np.bincount(labels.ravel())[1:].argmax()) + 1
+            alpha = Image.fromarray(labels == largest)
     box = alpha.getbbox()
     if not box or not clean_lower_edge:
         return box
@@ -127,11 +150,20 @@ def matte(img, s):
         work = img.resize(size, Image.Resampling.LANCZOS) if scale > 1 else img
         mask = ImageChops.multiply(work.getchannel("A"), chroma(work, key, s.tolerance))
     else:
-        if not (s.shrink or s.feather or s.black or s.white != 1 or scale > 1):
+        if not (
+            s.close_radius
+            or s.shrink
+            or s.feather
+            or s.black
+            or s.white != 1
+            or scale > 1
+        ):
             return img
         mask = alpha
     if mask.size != size:
         mask = mask.resize(size, Image.Resampling.LANCZOS)
+    if s.close_radius:
+        mask = close_mask(mask, s.close_radius * scale)
     if s.shrink:
         # Minimum filtering on a separable native square kernel.
         from .pixels import mask_rank

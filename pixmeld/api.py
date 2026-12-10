@@ -16,7 +16,8 @@ from starlette.datastructures import UploadFile
 
 from . import config as cfg
 from .contract import BINARY, BODY, JobStatus, RemoteRequest, errors, install_contract
-from .recipe import Recipe
+from .endpoints import TASKS, Task
+from .recipe import Output, Recipe
 from .remote import fetch
 from .store import Conflict, Full, Store
 from .workers import Supervisor, log
@@ -42,7 +43,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="PixMeld",
-    version="0.2.0rc1",
+    version="0.2.0rc2",
     license_info={"name": "GNU AGPLv3", "identifier": "AGPL-3.0-only"},
     lifespan=lifespan,
 )
@@ -145,7 +146,7 @@ def source():
     }
 
 
-async def parse(request):
+async def parse(request, task: Task | None = None):
     content_type = request.headers.get("content-type", "").split(";")[0]
     limit = 65536 if content_type == "application/json" else cfg.MAX_BYTES * 2 + 131072
     raw = bytearray()
@@ -155,14 +156,19 @@ async def parse(request):
         raw.extend(chunk)
     try:
         if content_type == "application/json":
-            payload = RemoteRequest.model_validate_json(raw)
+            payload = (task.remote if task else RemoteRequest).model_validate_json(raw)
+            recipe = (
+                Recipe(operations=[payload.options], output=payload.output)
+                if task
+                else payload.recipe
+            )
             data = await asyncio.to_thread(fetch, payload.source)
             bg = (
                 await asyncio.to_thread(fetch, payload.background)
                 if payload.background
                 else None
             )
-            return payload.recipe, data, bg
+            return recipe, data, bg
         if content_type != "multipart/form-data":
             raise HTTPException(415, "use multipart/form-data or application/json")
 
@@ -170,13 +176,38 @@ async def parse(request):
             return {"type": "http.request", "body": bytes(raw), "more_body": False}
 
         async with Request(request.scope, receive).form(
-            max_files=2, max_fields=1, max_part_size=65536
+            max_files=2, max_fields=2 if task else 1, max_part_size=65536
         ) as form:
-            if not isinstance(form.get("recipe"), str) or not isinstance(
-                form.get("file"), UploadFile
-            ):
-                raise HTTPException(422, "multipart requires recipe and file")
-            recipe = Recipe.model_validate_json(form["recipe"])
+            if not isinstance(form.get("file"), UploadFile):
+                raise HTTPException(422, "multipart requires an image file")
+            if task:
+                if set(form.keys()) - {"file", "background", "options", "output"}:
+                    raise HTTPException(
+                        422, "expected only file, background, options and output"
+                    )
+                options = form.get("options")
+                output = form.get("output")
+                if options is None and task.required:
+                    raise HTTPException(422, "options are required for this endpoint")
+                if any(
+                    value is not None and not isinstance(value, str)
+                    for value in (options, output)
+                ):
+                    raise HTTPException(422, "options and output must be JSON text")
+                recipe = Recipe(
+                    operations=[
+                        task.options.model_validate_json(
+                            options if options is not None else "{}"
+                        )
+                    ],
+                    output=Output.model_validate_json(
+                        output if output is not None else "{}"
+                    ),
+                )
+            else:
+                if not isinstance(form.get("recipe"), str):
+                    raise HTTPException(422, "multipart requires recipe and file")
+                recipe = Recipe.model_validate_json(form["recipe"])
             bg = form.get("background")
             if bg is not None and not isinstance(bg, UploadFile):
                 raise HTTPException(422, "background must be an image file")
@@ -206,14 +237,14 @@ def status(row) -> JobStatus:
     )
 
 
-async def submit(request, who, idem):
+async def submit(request, who, idem, task=None):
     if idem is not None and not 1 <= len(idem) <= 200:
         raise HTTPException(422, "invalid Idempotency-Key length")
     permits = request.app.state.ingress
     if permits.locked():
         raise HTTPException(429, "busy receiving images", headers={"Retry-After": "1"})
     async with permits:
-        recipe, data, bg = await parse(request)
+        recipe, data, bg = await parse(request, task)
         if not data:
             raise HTTPException(422, "empty image")
         try:
@@ -301,8 +332,12 @@ def job_result(key: str, request: Request, who: str = Depends(owner)):
     responses={200: BINARY} | errors(400, 401, 408, 413, 415, 422, 429, 500, 503),
 )
 async def sync_render(request: Request, who: str = Depends(owner)):
+    return await render_now(request, who)
+
+
+async def render_now(request, who, task=None):
     store = request.app.state.store
-    key = await submit(request, who, None)
+    key = await submit(request, who, None, task)
     deadline = time.monotonic() + cfg.TIMEOUT + 10
     try:
         while time.monotonic() < deadline:
@@ -319,4 +354,23 @@ async def sync_render(request: Request, who: str = Depends(owner)):
         await asyncio.to_thread(store.remove, key, who)
 
 
-install_contract(app)
+def add_image_endpoint(task):
+    async def execute(request: Request, who: str = Depends(owner)):
+        return await render_now(request, who, task)
+
+    app.add_api_route(
+        "/v1/images/" + task.slug,
+        execute,
+        methods=["POST"],
+        name="image_" + task.slug.replace("-", "_"),
+        tags=["Image tasks"],
+        summary=task.slug.replace("-", " ").capitalize(),
+        openapi_extra=task.request_body(),
+        response_class=Response,
+        responses={200: BINARY} | errors(400, 401, 408, 413, 415, 422, 429, 500, 503),
+    )
+
+
+for image_task in TASKS:
+    add_image_endpoint(image_task)
+install_contract(app, [task.remote for task in TASKS])

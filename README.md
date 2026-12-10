@@ -44,6 +44,8 @@ The [recipe schema](http://localhost:8000/v1/recipe-schema) specifies all fields
 
 ## HTTP API
 
+For a single task, post an image directly to a [named image endpoint](docs/image-endpoints.md), such as `/v1/images/remove-background`, `/v1/images/portrait`, or `/v1/images/trim`. Use a recipe for a sequence or a durable job.
+
 | Request | Response |
 |---|---|
 | `POST /v1/render` | Encoded image with the matching MIME type and filename. Temporary job files are removed after the response bytes are ready. |

@@ -93,18 +93,19 @@ BODY = {
 }
 
 
-def install_contract(app):
+def install_contract(app, remote_tasks=()):
     generate = app.openapi
 
     def openapi():
         if app.openapi_schema is None:
             document = generate()
-            schema = RemoteRequest.model_json_schema(
-                ref_template="#/components/schemas/{model}"
-            )
             components = document["components"]["schemas"]
-            components.update(schema.pop("$defs", {}))
-            components["RemoteRequest"] = schema
+            for model in (RemoteRequest, *remote_tasks):
+                schema = model.model_json_schema(
+                    ref_template="#/components/schemas/{model}"
+                )
+                components.update(schema.pop("$defs", {}))
+                components[model.__name__] = schema
             # A bearer token is optional on an unconfigured loopback deployment.
             for path in document["paths"].values():
                 for operation in path.values():

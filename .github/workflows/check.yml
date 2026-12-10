@@ -34,6 +34,8 @@ jobs:
           docker compose exec -T pixmeld pixmeld model fetch
           curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png -F 'recipe={"operations":[{"op":"portrait.v1"}]}' http://localhost:8000/v1/render -o /tmp/ai.png
           file /tmp/ai.png | grep 'PNG image data'
+          curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png http://localhost:8000/v1/images/remove-background -o /tmp/subject.png
+          file /tmp/subject.png | grep 'PNG image data'
           docker compose exec -T pixmeld pixmeld model fetch quality
           curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png -F 'recipe=<examples/quality-portrait.json' http://localhost:8000/v1/render -o /tmp/full.webp
           file /tmp/full.webp | grep -i webp

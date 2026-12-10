@@ -35,3 +35,20 @@ assert.equal(result.response.status,200);
 assert.equal(result.response.headers.get("content-type"),"image/jpeg");
 assert.ok(result.data);
 assert.deepEqual([...new Uint8Array(result.data).slice(0,2)],[255,216]);
+
+// A named task accepts multipart data without constructing a Recipe.
+const named = await client.POST("/v1/images/thumbnail", {
+  body:{file:"fixture",options:JSON.stringify({width:64,height:64}),output:JSON.stringify({format:"jpeg"})},
+  bodySerializer(body) {
+    const form=new FormData();
+    form.set("file",file,"fixture.jpg");
+    form.set("options",body.options as string);
+    form.set("output",body.output as string);
+    return form;
+  },
+  parseAs:"arrayBuffer"
+});
+assert.equal(named.response.status,200);
+assert.equal(named.response.headers.get("content-type"),"image/jpeg");
+assert.ok(named.data);
+assert.deepEqual([...new Uint8Array(named.data).slice(0,2)],[255,216]);
