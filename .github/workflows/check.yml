@@ -1,0 +1,40 @@
+name: Release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.11.14'
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
+      - run: uv run --no-sync pytest -q
+      - run: uv build
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 180
+      - name: Exercise the documented recipes in the production container
+        run: |
+          docker compose exec -T pixmeld sh -c 'test "$(id -u)" -ne 0'
+          docker compose exec -T pixmeld python bench/fixtures.py /tmp/fixtures
+          docker compose cp pixmeld:/tmp/fixtures /tmp/fixtures
+          for pair in 'photo.jpg thumbnail' 'logo.png logo' 'portrait.png portrait'; do
+            set -- $pair
+            curl --fail-with-body -sS -F "file=@/tmp/fixtures/$1" -F "recipe=<examples/$2.json" http://localhost:8000/v1/render -o "/tmp/$2.out"
+          done
+          docker compose exec -T pixmeld pixmeld model fetch
+          curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png -F 'recipe={"operations":[{"op":"portrait.v1"}]}' http://localhost:8000/v1/render -o /tmp/ai.png
+          file /tmp/ai.png | grep 'PNG image data'
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down -v

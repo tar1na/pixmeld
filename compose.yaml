@@ -1,0 +1,13 @@
+services:
+  pixmeld:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["pixmeld-data:/data"]
+    environment:
+      PIXMELD_API_KEYS: ${PIXMELD_API_KEYS:-}
+      PIXMELD_REMOTE: ${PIXMELD_REMOTE:-0}
+      PIXMELD_SOURCE_URL: ${PIXMELD_SOURCE_URL:-https://github.com/tar1na/pixmeld}
+    restart: unless-stopped
+    init: true
+volumes:
+  pixmeld-data:

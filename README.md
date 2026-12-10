@@ -1,0 +1,67 @@
+# PixMeld
+
+PixMeld turns a photo and a JSON recipe into a finished image. Use it to make thumbnails, cut out portraits, clean up transparent logos, or render the first page of a PDF. Run it on a single CPU server with one container and a persistent volume.
+
+## Try it
+
+From a checkout, run:
+
+```sh
+docker compose up --build -d --wait
+docker compose exec -T pixmeld python bench/fixtures.py /tmp/samples
+docker compose cp pixmeld:/tmp/samples ./samples
+curl --fail-with-body -sS http://localhost:8000/v1/render \
+  -F file=@samples/photo.jpg -F 'recipe=<examples/thumbnail.json' -o thumbnail.jpg
+```
+
+Open [the local interactive docs](http://localhost:8000/docs) for the routes. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model.
+
+For local development with Python 3.11 or 3.12:
+
+```sh
+uv sync --locked --python 3.11 --extra ai
+uv run --no-sync pixmeld serve
+```
+
+## Recipes
+
+A recipe applies operations in order, then encodes once. This example trims empty space, resizes the subject to fit inside 640 × 640, and returns a WebP image.
+
+```json
+{"version":1,"operations":[{"op":"trim","padding":12},{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":90}}
+```
+
+| Operation | Behavior |
+|---|---|
+| `resize`, `crop`, `rotate`, `flip` | Fit inside bounds, cover and center-crop, or stretch. Crop coordinates start at the top left of the current oriented image. Positive rotations are counterclockwise. |
+| `adjust`, `effect` | Change brightness, contrast, saturation, or opacity. Effects include grayscale, invert, blur, sharpen, autocontrast, and median denoise. |
+| `cutout`, `trim`, `tint` | Preserve existing alpha, key a solid background, or run U2-Net inference. Trim to visible pixels and recolor without filling transparent holes. |
+| `canvas` | Place the subject on a solid color or an uploaded background. Set position, scale, headroom, and shadow. Headroom is the fraction of canvas height above the subject. |
+| `portrait.v1` | Cut out, trim, optionally mirror with `flip_portrait`, and place with `layout`. Defaults to AI removal. See [the offline chroma example](examples/portrait.json). |
+| `logo.v1` | Preserve existing transparency or key the corner background color on opaque images, trim, add padding and optionally recolor. See [the logo example](examples/logo.json). |
+
+The [recipe schema](http://localhost:8000/v1/recipe-schema) specifies all fields, enums, bounds, and defaults. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG.
+
+## HTTP API
+
+| Request | Response |
+|---|---|
+| `POST /v1/render` | Encoded image with the matching MIME type and filename. Temporary job files are removed after the response bytes are ready. |
+| `POST /v1/jobs` | HTTP 202 with an ID, status URL, and Location header. Use an optional `Idempotency-Key` for retries. Reusing the key with different content returns 409. |
+| `GET /v1/jobs/{id}` | State is `queued`, `running`, `succeeded`, or `failed`. Completed jobs include a result URL or a processing error. |
+| `GET /v1/jobs/{id}/result` | Encoded image, 409 while pending, or 404 after expiry. |
+
+Both submission endpoints accept multipart fields `file`, `recipe` (JSON text), and an optional `background` file. Select that image with `"background_asset":"background"` in the canvas. With remote fetching enabled, send JSON containing `source`, optional `background`, and `recipe`. Sources must be public HTTPS assets on port 443. PixMeld validates each redirect and connects to the validated address with TLS hostname verification.
+
+```sh
+curl -sS --fail-with-body http://localhost:8000/v1/jobs \
+  -H 'Idempotency-Key: product-logo-1' \
+  -F file=@samples/logo.png -F 'recipe=<examples/logo.json'
+# Poll the returned status_url and download result_url when state is succeeded.
+```
+
+The Compose port binds to localhost. Local mode uses one shared caller identity. Set `PIXMELD_API_KEYS` to comma-separated high-entropy secrets before sharing the service and terminate TLS at your reverse proxy. Send `Authorization: Bearer <key>` on every processing, job, and metrics request. Each key owns its jobs. Rotate keys after draining or retrieving their outstanding jobs.
+
+[Operations and scaling](docs/operations.md) · [Measured performance](bench/README.md) · [Third-party notices](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md)
+
+Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE). Set `PIXMELD_SOURCE_URL` to a downloadable corresponding-source location for the exact revision you operate, accessible to your network users. The service exposes the location at `/source`.

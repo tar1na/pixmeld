@@ -1,0 +1,27 @@
+[project]
+name = "pixmeld"
+version = "0.1.0"
+description = "Self-hosted recipe-driven image processing"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+authors = [{name="Teemu Arina"}]
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*.txt"]
+dependencies = ["fastapi>=0.116", "uvicorn>=0.35", "python-multipart>=0.0.20", "pillow>=11", "numpy>=1.26,<2.3", "pyvips[binary]>=3", "pymupdf>=1.25", "certifi","urllib3>=2.5", "psutil>=6"]
+[project.optional-dependencies]
+ai = ["onnxruntime>=1.20"]
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8", "ruff>=0.12"]
+[project.urls]
+Repository = "https://github.com/tar1na/pixmeld"
+[project.scripts]
+pixmeld = "pixmeld.cli:main"
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+[tool.uv]
+constraint-dependencies = ["onnxruntime<=1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64'","pymupdf<2"]
+[tool.ruff]
+target-version = "py311"
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I"]

@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"portrait.v1","cutout":{"op":"cutout","method":"chroma","color":"#ffffff"},"layout":{"op":"canvas","width":800,"height":600,"background":"#183248","shadow":true}}],"output":{"format":"webp","quality":90}}

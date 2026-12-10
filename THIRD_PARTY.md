@@ -1,0 +1,11 @@
+# Provenance and third-party notices
+
+PixMeld is a clean-history rebuild of Teemu Arina’s image-processing project at commit 0ab20d3. The author authorized AGPL-3.0-only for PixMeld. Its generated test artwork and documentation are included under the project license.
+
+The requirements lock records versions and hashes. The container retains installed wheel notices and Debian package notices under /usr/share/doc. Its /opt/pixmeld/dependency-inventory.json lists the actual Python distributions, versions, upstream locations and notice paths for the image. Run python scripts/inventory.py for the equivalent report in a local environment.
+
+- [PyMuPDF/MuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright) supplies first-page PDF rendering under its upstream AGPL terms. The distribution includes its COPYING file.
+- [libvips](https://www.libvips.org/) is LGPL-2.1-or-later. [pyvips](https://github.com/libvips/pyvips) is MIT. The [pyvips-binary distribution](https://github.com/kleisauke/pyvips-binary) has its own LGPL-3.0-or-later license and bundled codec dependencies. Retain the component notices when redistributing binaries.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) supplies CPU inference. Its installed binaries include LICENSE and ThirdPartyNotices.txt. [rembg](https://github.com/danielgatis/rembg) defines the U2-Net input normalization and mask convention used here. Its MIT notice is retained in [licenses/rembg-MIT.txt](licenses/rembg-MIT.txt).
+- The optional [u2netp.onnx conversion](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) is derived from [U²-Net by Xuebin Qin and colleagues](https://github.com/xuebinqin/U-2-Net). The upstream project publishes an Apache-2.0 license. The converted weight file is fetched separately at the operator’s request and is excluded from Git, wheels and the container image. Its SHA-256 is 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8. Review the upstream model terms before redistributing weights.
+- Pillow, NumPy, FastAPI, Starlette, Pydantic, Uvicorn, python-multipart, urllib3, certifi and psutil retain their respective upstream licenses. For a binary release, distribute or offer the corresponding component sources and notices as required by those licenses as well as PixMeld’s source.
