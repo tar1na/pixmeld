@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 from . import config as cfg
 from .contract import BINARY, BODY, JobStatus, RemoteRequest, errors, install_contract
 from .endpoints import TASKS, Task
+from .model_files import inspect_model
 from .recipe import Output, Recipe
 from .remote import fetch
 from .store import Conflict, Full, Store
@@ -43,7 +44,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="PixMeld",
-    version="0.2.0rc2",
+    version="0.2.0rc3",
     license_info={"name": "GNU AGPLv3", "identifier": "AGPL-3.0-only"},
     lifespan=lifespan,
 )
@@ -108,16 +109,16 @@ def ready(request: Request):
     healthy = not state.workers.task.done() and all(
         p.is_alive() and stamp.value >= 0 for _, p, stamp in state.workers.slots
     )
+    runtime_available = importlib.util.find_spec("onnxruntime") is not None
+    files = {p: inspect_model(p) for p in cfg.MODELS}
+    models = {p: runtime_available and info["verified"] for p, info in files.items()}
     return JSONResponse(
         {
             "ready": healthy,
-            "models": {
-                profile: cfg.model_path(profile).is_file()
-                and importlib.util.find_spec("onnxruntime") is not None
-                for profile in cfg.MODELS
-            },
-            "model_provisioned": cfg.model_path().is_file()
-            and importlib.util.find_spec("onnxruntime") is not None,
+            "models": models,
+            "model_provisioned": models["fast"],
+            "model_files": files,
+            "inference_runtime_available": runtime_available,
         },
         status_code=200 if healthy else 503,
     )
@@ -140,8 +141,15 @@ def schema():
 
 @app.get("/source")
 def source():
+    revision = os.getenv("PIXMELD_REVISION") or cfg.BUILD_REVISION
+    repository = "https://github.com/tar1na/pixmeld"
+    pinned = (
+        f"{repository}/archive/{revision}.tar.gz"
+        if len(revision) == 40 and all(c in "0123456789abcdef" for c in revision)
+        else repository
+    )
     return {
-        "source": os.getenv("PIXMELD_SOURCE_URL", "https://github.com/tar1na/pixmeld"),
+        "source": os.getenv("PIXMELD_SOURCE_URL") or pinned,
         "license": "AGPL-3.0-only",
     }
 
@@ -301,8 +309,8 @@ async def jobs(
     who: str = Depends(owner),
     idempotency_key: str | None = Header(default=None),
 ):
-    key = await submit(request, who, idempotency_key)
-    row = await asyncio.to_thread(jobrow, request.app.state.store, key, who)
+    row = await submit(request, who, idempotency_key)
+    key = row["id"]
     return JSONResponse(
         status(row).model_dump(),
         status_code=202,
@@ -337,7 +345,7 @@ async def sync_render(request: Request, who: str = Depends(owner)):
 
 async def render_now(request, who, task=None):
     store = request.app.state.store
-    key = await submit(request, who, None, task)
+    key = (await submit(request, who, None, task))["id"]
     deadline = time.monotonic() + cfg.TIMEOUT + 10
     try:
         while time.monotonic() < deadline:

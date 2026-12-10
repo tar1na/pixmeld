@@ -32,3 +32,9 @@ This release supports one host. The extension points are job submission/claim/co
 Set PIXMELD_CORS_ORIGINS to a comma-separated list of exact browser origins (scheme, host and optional port). The default disables cross-origin access. Browser clients may use Authorization, Content-Type and Idempotency-Key. CORS does not grant API access.
 
 Run `pixmeld model fetch fast` or `pixmeld model fetch quality` inside the container. The short form provisions fast. Readiness reports each profile under models; the existing model_provisioned flag reports fast. AI and adaptive recipes use the inference lane. A model worker caches one session and releases it before switching profiles. Provision both for mixed traffic, allow space for the larger cache, and account for the higher measured RSS in the [benchmark report](../bench/README.md).
+
+## Release verification
+
+`/ready` includes model_files.fast and model_files.quality. A file can be present without being verified. PixMeld checks its pinned size and SHA-256, caching the result per process until its device, inode, size, modification time or change time changes. The existing model flags require verified weights and the inference runtime. Run the reported repair command inside the container if the file is missing or invalid. Healthy image workers can serve ordinary transforms with neither model installed.
+
+For a clean, unmodified checkout, build with `PIXMELD_REVISION=$(git rev-parse HEAD) docker compose build`. The built image uses the pinned revision’s source archive by default. For local changes or a fork, set PIXMELD_SOURCE_URL to the corresponding source. Optional remote downloads run in a disposable process and have one 15-second deadline per asset. See the [release notes and rollback procedure](release-notes.md).

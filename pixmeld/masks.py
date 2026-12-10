@@ -2,6 +2,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageFilter, ImageOps
 
 from . import config as cfg
+from .model_files import inspect_model
 from .pixels import ModelUnavailable, budget
 
 _session = None
@@ -10,12 +11,15 @@ _profile = None
 
 def model(profile):
     global _session, _profile
+    state = inspect_model(profile)
+    if not state["verified"]:
+        _session = None
+        _profile = None
+        raise ModelUnavailable(
+            f"{profile} model: {state['problem']}; run '{state['repair']}'"
+        )
     if _session is not None and _profile == profile:
         return _session
-    if not cfg.model_path(profile).is_file():
-        raise ModelUnavailable(
-            f"provision the model with 'pixmeld model fetch {profile}'"
-        )
     try:
         import onnxruntime as ort
     except ImportError as e:

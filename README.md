@@ -76,3 +76,5 @@ Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE
 - **Color and encoding.** Adjust.lighten adds a fraction of full brightness to each RGB channel. The [photo](examples/photo.v1.json), [detail](examples/detail.v1.json), and [denoise](examples/denoise.v1.json) recipes illustrate enhancement. Explicit output.format=auto resolves based on final transparency. WebP accepts lossless=true. Existing recipes default to PNG.
 
 [Capability map](docs/parity.md) · [Portrait comparison](bench/quality-report.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts)
+
+[RC3 release notes, artifact verification, and rollback](docs/release-notes.md)

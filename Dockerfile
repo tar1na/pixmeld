@@ -7,6 +7,9 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --extra ai --no-dev --no-install-project
 COPY . .
 RUN uv sync --frozen --extra ai --no-dev --no-editable && python scripts/inventory.py > dependency-inventory.json && useradd --uid 10001 --create-home pixmeld && mkdir /data && chown pixmeld:pixmeld /data
+ARG PIXMELD_REVISION
+ENV PIXMELD_REVISION=${PIXMELD_REVISION}
+LABEL org.opencontainers.image.source="https://github.com/tar1na/pixmeld" org.opencontainers.image.revision="${PIXMELD_REVISION}"
 USER pixmeld
 VOLUME /data
 EXPOSE 8000

@@ -1,6 +1,11 @@
 import os
 from pathlib import Path
 
+try:
+    from ._revision import SHA as BUILD_REVISION
+except ImportError:
+    BUILD_REVISION = ""  # Unstamped development checkout.
+
 
 def integer(name, default, minimum=1):
     value = int(os.getenv("PIXMELD_" + name, default))

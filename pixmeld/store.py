@@ -67,8 +67,14 @@ class Store:
         ).hexdigest()
         with self.connect(True) as db:
             if idem:
+                # Release only the key. The sweeper still owns expired files and
+                # their storage reservation, even if this transaction rolls back.
+                db.execute(
+                    "UPDATE jobs SET idem=NULL WHERE owner=? AND idem=? AND expires<=?",
+                    (owner, idem, time.time()),
+                )
                 prev = db.execute(
-                    "SELECT id,digest,recipe FROM jobs WHERE owner=? AND idem=?",
+                    "SELECT id,digest,recipe,status,error FROM jobs WHERE owner=? AND idem=?",
                     (owner, idem),
                 ).fetchone()
                 if prev:
@@ -89,7 +95,7 @@ class Store:
                             or recipe.model_validate_json(prev["recipe"]) != recipe
                         ):
                             raise Conflict
-                    return prev["id"]
+                    return dict(prev)
             count = db.execute(
                 "SELECT count(*) FROM jobs WHERE lane=? AND status IN ('queued','running')",
                 (recipe.lane,),
@@ -119,7 +125,7 @@ class Store:
             except BaseException:
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
-            return key
+            return {"id": key, "status": "queued", "error": None}
 
     def get(self, key, owner):
         with self.connect() as db:

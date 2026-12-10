@@ -19,8 +19,12 @@ jobs:
       - run: uv build
   container:
     runs-on: ubuntu-latest
+    env:
+      PIXMELD_REVISION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - run: docker compose up --build --wait --wait-timeout 180
       - name: Exercise the documented recipes in the production container
         run: |
@@ -45,7 +49,66 @@ jobs:
       - name: Generate the API client and retrieve a durable result
         working-directory: scripts/sdk-smoke
         run: npm ci && npm run generate && npm run check && npm test -- /tmp/fixtures/photo.jpg
+      - name: Rehearse RC2 backup, upgrade and rollback on isolated volumes
+        run: |
+          baseline_dir=$(mktemp -d)
+          git archive 91779dbbeff9ebcfb361703e02a9b068a4bed339 | tar -xf - -C "$baseline_dir"
+          docker build --quiet -t pixmeld-qa:rc2 "$baseline_dir"
+          candidate=$(docker compose images -q pixmeld)
+          donor=$(docker compose ps -q pixmeld)
+          curl -fsS http://localhost:8000/source | jq -e --arg sha "$GITHUB_SHA" '.source | endswith($sha + ".tar.gz")'
+          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:rc2 --candidate "$candidate" --model-source "$donor" --version 0.2.0rc3 > "$RUNNER_TEMP/rehearsal.json"
+          cat "$RUNNER_TEMP/rehearsal.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-report
+          path: ${{ runner.temp }}/rehearsal.json
+          if-no-files-found: error
       - if: failure()
         run: docker compose logs --tail 100
       - if: always()
         run: docker compose down -v
+
+  stage:
+    needs: [tests, container]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.11.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rehearsal-report
+          path: ${{ runner.temp }}/pixmeld-stage
+      - name: Build, install, and checksum private release artifacts
+        run: |
+          stage="$RUNNER_TEMP/pixmeld-stage"
+          printf 'SHA = "%s"\n' "$GITHUB_SHA" > pixmeld/_revision.py
+          uv build --out-dir "$stage"
+          git archive --format=tar.gz --prefix=pixmeld-src/ --output="$stage/pixmeld-source-$GITHUB_SHA.tar.gz" "$GITHUB_SHA"
+          cp docs/release-notes.md "$stage/RELEASE-NOTES.md"
+          uv venv --python 3.12 "$RUNNER_TEMP/wheel-smoke"
+          cd "$stage"
+          uv pip install --python "$RUNNER_TEMP/wheel-smoke/bin/python" ./*.whl
+          "$RUNNER_TEMP/wheel-smoke/bin/python" - <<'PY'
+          import os
+          from io import BytesIO
+          from PIL import Image
+          from pixmeld.api import source
+          from pixmeld.engine import render
+          from pixmeld.recipe import Recipe
+          assert source()["source"].endswith(os.environ["GITHUB_SHA"]+".tar.gz")
+          src=BytesIO()
+          Image.new("RGB",(24,12),"blue").save(src,"PNG")
+          output=render(src.getvalue(),Recipe(operations=[{"op":"resize","width":6}]))
+          assert Image.open(BytesIO(output)).size==(6,3)
+          PY
+          sha256sum *.whl *.tar.gz RELEASE-NOTES.md rehearsal.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixmeld-release-${{ github.sha }}
+          path: ${{ runner.temp }}/pixmeld-stage/
+          if-no-files-found: error
+          retention-days: 30

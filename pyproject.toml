@@ -1,6 +1,6 @@
 [project]
 name = "pixmeld"
-version = "0.2.0rc2"
+version = "0.2.0rc3"
 description = "Self-hosted recipe-driven image processing"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"

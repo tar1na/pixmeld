@@ -26,7 +26,7 @@ def test_claim_recovery_and_fencing(tmp_path, monkeypatch):
     req = Recipe()
     with ThreadPoolExecutor(4) as pool:
         ids = list(
-            pool.map(lambda _: s.submit("a", "once", req, b"one", None), range(8))
+            pool.map(lambda _: s.submit("a", "once", req, b"one", None)["id"], range(8))
         )
     assert len(set(ids)) == 1
     with pytest.raises(Conflict):
@@ -118,7 +118,7 @@ def test_host_policy(monkeypatch):
 def test_worker_death_retries_then_fails(tmp_path):
     s = Store(tmp_path)
     s.init()
-    key = s.submit("local", None, Recipe(), png(), None)
+    key = s.submit("local", None, Recipe(), png(), None)["id"]
     for _ in range(2):
         assert s.claim("image")
         with s.connect(True) as db:

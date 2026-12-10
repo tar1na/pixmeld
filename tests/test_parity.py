@@ -282,13 +282,13 @@ def test_idempotent_retry_from_before_new_defaults(tmp_path):
     store.init()
     old = '{"version":1,"operations":[{"op":"resize","width":10,"height":10,"fit":"contain"}],"output":{"format":"png","quality":85}}'
     recipe = Recipe.model_validate_json(old)
-    key = store.submit("a", "request", recipe, b"input", None)
+    key = store.submit("a", "request", recipe, b"input", None)["id"]
     digest = hashlib.sha256(
         b"".join(hashlib.sha256(a).digest() for a in (b"input", b"", old.encode()))
     ).hexdigest()
     with store.connect(True) as db:
         db.execute("UPDATE jobs SET recipe=?,digest=? WHERE id=?", (old, digest, key))
-    assert store.submit("a", "request", recipe, b"input", None) == key
+    assert store.submit("a", "request", recipe, b"input", None)["id"] == key
 
 
 def test_lossless_thin_antialiased_logo():

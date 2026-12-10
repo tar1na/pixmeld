@@ -3,6 +3,8 @@
 import ipaddress
 import os
 import socket
+import subprocess
+import sys
 import time
 from urllib.parse import urljoin, urlsplit
 
@@ -11,11 +13,39 @@ import urllib3
 
 from .config import MAX_BYTES
 
+FETCH_TIMEOUT = 15.0
+
 
 def fetch(url):
     if os.getenv("PIXMELD_REMOTE") != "1":
         raise ValueError("remote sources are disabled")
-    deadline = time.monotonic() + 15
+    return _run_helper([sys.executable, "-m", "pixmeld.remote"], url, FETCH_TIMEOUT)
+
+
+def _run_helper(command, url, timeout):
+    # The system resolver and slow streaming reads may outlive socket timeouts.
+    # A killable process lets one wall-clock deadline bound all redirects and IO.
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    ) as process:
+        try:
+            data, detail = process.communicate(
+                url.encode("utf-8"), timeout=max(0, deadline - time.monotonic())
+            )
+        except subprocess.TimeoutExpired as exc:
+            process.kill()
+            process.communicate()
+            raise ValueError("remote deadline exceeded") from exc
+    if process.returncode:
+        raise ValueError(
+            detail.decode(errors="replace").strip() or "remote asset unavailable"
+        )
+    return data
+
+
+def _download(url):
+    deadline = time.monotonic() + FETCH_TIMEOUT
     for _ in range(4):
         parsed = urlsplit(url)
         if (
@@ -80,3 +110,10 @@ def fetch(url):
         finally:
             pool.close()
     raise ValueError("too many redirects")
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.buffer.write(_download(sys.stdin.buffer.read(32769).decode("utf-8")))
+    except (ValueError, OSError, urllib3.exceptions.HTTPError):
+        sys.exit("invalid or unavailable remote asset")
