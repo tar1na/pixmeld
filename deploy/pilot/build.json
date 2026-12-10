@@ -1,0 +1,7 @@
+{
+  "image": "ghcr.io/tar1na/pixmeld@sha256:1fe6c0a6e3befb4b08ae47ca72aa2f85e77ff6701914dc2d5f5be9861b53c3c7",
+  "commit": "3f02bcb3fb8811c850d5901de7a52cba5d963185",
+  "tested_index_digest": "sha256:1fe6c0a6e3befb4b08ae47ca72aa2f85e77ff6701914dc2d5f5be9861b53c3c7",
+  "platform": "linux/amd64",
+  "workflow": "https://github.com/tar1na/pixmeld/actions/runs/48589438668"
+}

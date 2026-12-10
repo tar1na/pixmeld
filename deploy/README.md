@@ -2,6 +2,8 @@
 
 Supported target: one Linux x86-64 Docker host with the Compose plugin 2.23.1 or later. This kit contains two standalone Compose files with the tested PixMeld image digest already filled in. Pick one install. Keep its file and volume names for upgrades.
 
+The current verified files are [local Compose](pilot/compose.yaml), [shared HTTPS Compose](pilot/compose.https.yaml), and [the image reference](pilot/image.txt). Download the chosen file into an empty directory using its original filename. The [full pilot kit](https://github.com/tar1na/pixmeld/actions/runs/48589438668/artifacts/16425343891) also contains the build record, inventory, SBOM, provenance and checksums. The OCI attestations stay attached to the registry digest.
+
 Ask the package owner for read access to ghcr.io/tar1na/pixmeld and access to the matching private source. Log in using your GitHub username and a personal access token (classic) with read:packages. Use the token at the password prompt.
 
 ```sh
