@@ -1,0 +1,5171 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PixMeld",
+    "license": {
+      "name": "GNU AGPLv3",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Metrics",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/recipe-schema": {
+      "get": {
+        "summary": "Schema",
+        "operationId": "schema_v1_recipe_schema_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/source": {
+      "get": {
+        "summary": "Source",
+        "operationId": "source_source_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs": {
+      "post": {
+        "summary": "Jobs",
+        "operationId": "jobs_v1_jobs_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting request or pending result",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "recipe"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "recipe": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Recipe"
+                    },
+                    "description": "JSON-encoded Recipe"
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{key}": {
+      "get": {
+        "summary": "Job",
+        "operationId": "job_v1_jobs__key__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{key}/result": {
+      "get": {
+        "summary": "Job Result",
+        "operationId": "job_result_v1_jobs__key__result_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting request or pending result",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/render": {
+      "post": {
+        "summary": "Sync Render",
+        "operationId": "sync_render_v1_render_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "recipe": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Recipe"
+                    },
+                    "description": "JSON-encoded Recipe"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file",
+                  "recipe"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/resize": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Resize",
+        "operationId": "image_resize_v1_images_resize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteResize"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Resize"
+                    },
+                    "description": "JSON-encoded Resize"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file",
+                  "options"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/thumbnail": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Thumbnail",
+        "operationId": "image_thumbnail_v1_images_thumbnail_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteThumbnail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Thumbnail"
+                    },
+                    "description": "JSON-encoded Thumbnail"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/crop": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Crop",
+        "operationId": "image_crop_v1_images_crop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteCrop"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Crop"
+                    },
+                    "description": "JSON-encoded Crop"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file",
+                  "options"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/flip": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Flip",
+        "operationId": "image_flip_v1_images_flip_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteFlip"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Flip"
+                    },
+                    "description": "JSON-encoded Flip"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/rotate": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Rotate",
+        "operationId": "image_rotate_v1_images_rotate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteRotate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Rotate"
+                    },
+                    "description": "JSON-encoded Rotate"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file",
+                  "options"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/adjust": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Adjust",
+        "operationId": "image_adjust_v1_images_adjust_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteAdjust"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Adjust"
+                    },
+                    "description": "JSON-encoded Adjust"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/effect": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Effect",
+        "operationId": "image_effect_v1_images_effect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteEffect"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Effect"
+                    },
+                    "description": "JSON-encoded Effect"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file",
+                  "options"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/enhance": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Enhance",
+        "operationId": "image_enhance_v1_images_enhance_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteEnhance"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Enhance"
+                    },
+                    "description": "JSON-encoded Enhance"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/remove-background": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Remove background",
+        "operationId": "image_remove_background_v1_images_remove_background_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteBackgroundRemoval"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/BackgroundRemoval"
+                    },
+                    "description": "JSON-encoded BackgroundRemoval"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/trim": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Trim",
+        "operationId": "image_trim_v1_images_trim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteTrim"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Trim"
+                    },
+                    "description": "JSON-encoded Trim"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/close-mask": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Close mask",
+        "operationId": "image_close_mask_v1_images_close_mask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteCloseMask"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/CloseMask"
+                    },
+                    "description": "JSON-encoded CloseMask"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/canvas": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Canvas",
+        "operationId": "image_canvas_v1_images_canvas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteCanvas"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Canvas"
+                    },
+                    "description": "JSON-encoded Canvas"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/logo": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Logo",
+        "operationId": "image_logo_v1_images_logo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteLogo"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Logo"
+                    },
+                    "description": "JSON-encoded Logo"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    },
+    "/v1/images/portrait": {
+      "post": {
+        "tags": [
+          "Image tasks"
+        ],
+        "summary": "Portrait",
+        "operationId": "image_portrait_v1_images_portrait_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemotePortrait"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "background": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "options": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Portrait"
+                    },
+                    "description": "JSON-encoded Portrait"
+                  },
+                  "output": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "description": "JSON-encoded Output"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Encoded image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed multipart data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer key required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Asset exceeds byte limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipe or image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Queue or storage is full",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Processing failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model unavailable or deadline exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds when retrying is appropriate",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {}
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "FieldError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "loc",
+          "msg"
+        ],
+        "title": "FieldError"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "status_url": {
+            "type": "string",
+            "title": "Status Url"
+          },
+          "result_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Url"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "status_url",
+          "result_url",
+          "error"
+        ],
+        "title": "JobStatus"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Adjust": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "adjust",
+            "default": "adjust",
+            "title": "Op",
+            "type": "string"
+          },
+          "lighten": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": -1,
+            "title": "Lighten",
+            "type": "number"
+          },
+          "brightness": {
+            "default": 1,
+            "maximum": 4,
+            "minimum": 0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "contrast": {
+            "default": 1,
+            "maximum": 4,
+            "minimum": 0,
+            "title": "Contrast",
+            "type": "number"
+          },
+          "saturation": {
+            "default": 1,
+            "maximum": 4,
+            "minimum": 0,
+            "title": "Saturation",
+            "type": "number"
+          },
+          "opacity": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Opacity",
+            "type": "number"
+          }
+        },
+        "title": "Adjust",
+        "type": "object"
+      },
+      "BackgroundCutout": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "cutout",
+            "default": "cutout",
+            "title": "Op",
+            "type": "string"
+          },
+          "method": {
+            "default": "ai",
+            "enum": [
+              "auto",
+              "chroma",
+              "ai",
+              "alpha",
+              "adaptive"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "model": {
+            "default": "fast",
+            "enum": [
+              "fast",
+              "quality"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "enhance_contrast": {
+            "default": false,
+            "title": "Enhance Contrast",
+            "type": "boolean"
+          },
+          "enhance_edges": {
+            "default": false,
+            "title": "Enhance Edges",
+            "type": "boolean"
+          },
+          "close_radius": {
+            "default": 1,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Close Radius",
+            "type": "integer"
+          },
+          "shrink": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Shrink",
+            "type": "integer"
+          },
+          "black": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Black",
+            "type": "number"
+          },
+          "white": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "White",
+            "type": "number"
+          },
+          "supersample": {
+            "default": 1,
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "Supersample",
+            "type": "integer"
+          },
+          "tolerance": {
+            "default": 28,
+            "maximum": 220,
+            "minimum": 1,
+            "title": "Tolerance",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Feather",
+            "type": "number"
+          }
+        },
+        "title": "BackgroundCutout",
+        "type": "object"
+      },
+      "BackgroundRemoval": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "remove-background.v1",
+            "default": "remove-background.v1",
+            "title": "Op",
+            "type": "string"
+          },
+          "cutout": {
+            "$ref": "#/components/schemas/BackgroundCutout"
+          },
+          "trim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BackgroundRemoval",
+        "type": "object"
+      },
+      "Canvas": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "canvas",
+            "default": "canvas",
+            "title": "Op",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maximum": 8192,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "source",
+                  "aspect"
+                ],
+                "type": "string"
+              }
+            ],
+            "default": 1080,
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "maximum": 8192,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "source",
+                  "aspect"
+                ],
+                "type": "string"
+              }
+            ],
+            "default": 1080,
+            "title": "Height"
+          },
+          "background": {
+            "default": "#ffffffff",
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Background",
+            "type": "string"
+          },
+          "background_asset": {
+            "anyOf": [
+              {
+                "const": "background",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background Asset"
+          },
+          "position": {
+            "default": "center",
+            "enum": [
+              "left",
+              "center",
+              "right",
+              "bottom-left",
+              "bottom-right",
+              "left-out",
+              "right-out"
+            ],
+            "title": "Position",
+            "type": "string"
+          },
+          "scale": {
+            "default": 0.85,
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "title": "Scale",
+            "type": "number"
+          },
+          "headroom": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Headroom"
+          },
+          "margin": {
+            "default": 0,
+            "maximum": 1024,
+            "minimum": 0,
+            "title": "Margin",
+            "type": "integer"
+          },
+          "fill_below_headroom": {
+            "default": false,
+            "title": "Fill Below Headroom",
+            "type": "boolean"
+          },
+          "shoulder_crop": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shoulder Crop"
+          },
+          "background_fit": {
+            "default": "cover",
+            "enum": [
+              "cover",
+              "contain",
+              "stretch"
+            ],
+            "title": "Background Fit",
+            "type": "string"
+          },
+          "background_opacity": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Background Opacity",
+            "type": "number"
+          },
+          "background_blur": {
+            "default": 0,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Background Blur",
+            "type": "number"
+          },
+          "background_tint": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background Tint"
+          },
+          "shadow": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/Shadow"
+              }
+            ],
+            "default": false,
+            "title": "Shadow"
+          }
+        },
+        "title": "Canvas",
+        "type": "object"
+      },
+      "CloseMask": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "close_mask",
+            "default": "close_mask",
+            "title": "Op",
+            "type": "string"
+          },
+          "radius": {
+            "default": 1,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Radius",
+            "type": "integer"
+          }
+        },
+        "title": "CloseMask",
+        "type": "object"
+      },
+      "Crop": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "crop",
+            "default": "crop",
+            "title": "Op",
+            "type": "string"
+          },
+          "x": {
+            "minimum": 0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "minimum": 0,
+            "title": "Y",
+            "type": "integer"
+          },
+          "width": {
+            "maximum": 8192,
+            "minimum": 1,
+            "title": "Width",
+            "type": "integer"
+          },
+          "height": {
+            "maximum": 8192,
+            "minimum": 1,
+            "title": "Height",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "Crop",
+        "type": "object"
+      },
+      "Cutout": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "cutout",
+            "default": "cutout",
+            "title": "Op",
+            "type": "string"
+          },
+          "method": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "chroma",
+              "ai",
+              "alpha",
+              "adaptive"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "model": {
+            "default": "fast",
+            "enum": [
+              "fast",
+              "quality"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "enhance_contrast": {
+            "default": false,
+            "title": "Enhance Contrast",
+            "type": "boolean"
+          },
+          "enhance_edges": {
+            "default": false,
+            "title": "Enhance Edges",
+            "type": "boolean"
+          },
+          "close_radius": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Close Radius",
+            "type": "integer"
+          },
+          "shrink": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Shrink",
+            "type": "integer"
+          },
+          "black": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Black",
+            "type": "number"
+          },
+          "white": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "White",
+            "type": "number"
+          },
+          "supersample": {
+            "default": 1,
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "Supersample",
+            "type": "integer"
+          },
+          "tolerance": {
+            "default": 28,
+            "maximum": 220,
+            "minimum": 1,
+            "title": "Tolerance",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 0,
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Feather",
+            "type": "number"
+          }
+        },
+        "title": "Cutout",
+        "type": "object"
+      },
+      "Effect": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "effect",
+            "default": "effect",
+            "title": "Op",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "invert",
+              "grayscale",
+              "blur",
+              "sharpen",
+              "autocontrast",
+              "denoise",
+              "edge_outline",
+              "local_contrast",
+              "edge_preserving_denoise"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "radius": {
+            "default": 2,
+            "maximum": 25,
+            "minimum": 0.1,
+            "title": "Radius",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Effect",
+        "type": "object"
+      },
+      "Enhance": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "enhance.v1",
+            "default": "enhance.v1",
+            "title": "Op",
+            "type": "string"
+          },
+          "style": {
+            "default": "photo",
+            "enum": [
+              "photo",
+              "detail",
+              "denoise",
+              "outline"
+            ],
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "title": "Enhance",
+        "type": "object"
+      },
+      "Flip": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "flip",
+            "default": "flip",
+            "title": "Op",
+            "type": "string"
+          },
+          "axis": {
+            "default": "horizontal",
+            "enum": [
+              "horizontal",
+              "vertical"
+            ],
+            "title": "Axis",
+            "type": "string"
+          }
+        },
+        "title": "Flip",
+        "type": "object"
+      },
+      "Logo": {
+        "additionalProperties": false,
+        "properties": {
+          "trim_region": {
+            "default": "all",
+            "enum": [
+              "all",
+              "largest"
+            ],
+            "title": "Trim Region",
+            "type": "string"
+          },
+          "trim": {
+            "default": true,
+            "title": "Trim",
+            "type": "boolean"
+          },
+          "op": {
+            "const": "logo.v1",
+            "default": "logo.v1",
+            "title": "Op",
+            "type": "string"
+          },
+          "cutout": {
+            "$ref": "#/components/schemas/Cutout"
+          },
+          "padding": {
+            "default": 4,
+            "maximum": 256,
+            "minimum": 0,
+            "title": "Padding",
+            "type": "integer"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          }
+        },
+        "title": "Logo",
+        "type": "object"
+      },
+      "Output": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "default": "png",
+            "enum": [
+              "png",
+              "jpeg",
+              "webp",
+              "gif",
+              "auto"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "lossless": {
+            "default": false,
+            "title": "Lossless",
+            "type": "boolean"
+          },
+          "quality": {
+            "default": 85,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Quality",
+            "type": "integer"
+          }
+        },
+        "title": "Output",
+        "type": "object"
+      },
+      "Pad": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "pad",
+            "default": "pad",
+            "title": "Op",
+            "type": "string"
+          },
+          "pixels": {
+            "default": 0,
+            "maximum": 256,
+            "minimum": 0,
+            "title": "Pixels",
+            "type": "integer"
+          }
+        },
+        "title": "Pad",
+        "type": "object"
+      },
+      "Portrait": {
+        "additionalProperties": false,
+        "properties": {
+          "trim_region": {
+            "default": "all",
+            "enum": [
+              "all",
+              "largest"
+            ],
+            "title": "Trim Region",
+            "type": "string"
+          },
+          "op": {
+            "const": "portrait.v1",
+            "default": "portrait.v1",
+            "title": "Op",
+            "type": "string"
+          },
+          "cutout": {
+            "$ref": "#/components/schemas/Cutout"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/Canvas"
+          },
+          "clean_lower_edge": {
+            "default": false,
+            "title": "Clean Lower Edge",
+            "type": "boolean"
+          },
+          "flip_portrait": {
+            "default": false,
+            "title": "Flip Portrait",
+            "type": "boolean"
+          }
+        },
+        "title": "Portrait",
+        "type": "object"
+      },
+      "Recipe": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "operations": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "adjust": "#/components/schemas/Adjust",
+                  "canvas": "#/components/schemas/Canvas",
+                  "close_mask": "#/components/schemas/CloseMask",
+                  "crop": "#/components/schemas/Crop",
+                  "cutout": "#/components/schemas/Cutout",
+                  "effect": "#/components/schemas/Effect",
+                  "enhance.v1": "#/components/schemas/Enhance",
+                  "flip": "#/components/schemas/Flip",
+                  "logo.v1": "#/components/schemas/Logo",
+                  "pad": "#/components/schemas/Pad",
+                  "portrait.v1": "#/components/schemas/Portrait",
+                  "remove-background.v1": "#/components/schemas/BackgroundRemoval",
+                  "resize": "#/components/schemas/Resize",
+                  "rotate": "#/components/schemas/Rotate",
+                  "tint": "#/components/schemas/Tint",
+                  "trim": "#/components/schemas/Trim"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Resize"
+                },
+                {
+                  "$ref": "#/components/schemas/Crop"
+                },
+                {
+                  "$ref": "#/components/schemas/Flip"
+                },
+                {
+                  "$ref": "#/components/schemas/Rotate"
+                },
+                {
+                  "$ref": "#/components/schemas/Adjust"
+                },
+                {
+                  "$ref": "#/components/schemas/Effect"
+                },
+                {
+                  "$ref": "#/components/schemas/Cutout"
+                },
+                {
+                  "$ref": "#/components/schemas/BackgroundRemoval"
+                },
+                {
+                  "$ref": "#/components/schemas/Enhance"
+                },
+                {
+                  "$ref": "#/components/schemas/CloseMask"
+                },
+                {
+                  "$ref": "#/components/schemas/Pad"
+                },
+                {
+                  "$ref": "#/components/schemas/Trim"
+                },
+                {
+                  "$ref": "#/components/schemas/Tint"
+                },
+                {
+                  "$ref": "#/components/schemas/Canvas"
+                },
+                {
+                  "$ref": "#/components/schemas/Portrait"
+                },
+                {
+                  "$ref": "#/components/schemas/Logo"
+                }
+              ],
+              "properties": {
+                "op": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "title": "Operations",
+            "type": "array"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "title": "Recipe",
+        "type": "object"
+      },
+      "Resize": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "resize",
+            "default": "resize",
+            "title": "Op",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maximum": 8192,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "maximum": 8192,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Height"
+          },
+          "shrink_only": {
+            "default": false,
+            "title": "Shrink Only",
+            "type": "boolean"
+          },
+          "fit": {
+            "default": "contain",
+            "enum": [
+              "contain",
+              "cover",
+              "stretch"
+            ],
+            "title": "Fit",
+            "type": "string"
+          }
+        },
+        "title": "Resize",
+        "type": "object"
+      },
+      "Rotate": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "rotate",
+            "default": "rotate",
+            "title": "Op",
+            "type": "string"
+          },
+          "expand": {
+            "default": true,
+            "title": "Expand",
+            "type": "boolean"
+          },
+          "degrees": {
+            "maximum": 360,
+            "minimum": -360,
+            "title": "Degrees",
+            "type": "number"
+          }
+        },
+        "required": [
+          "degrees"
+        ],
+        "title": "Rotate",
+        "type": "object"
+      },
+      "Shadow": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "default": "#000000",
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Color",
+            "type": "string"
+          },
+          "opacity": {
+            "default": 0.43,
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "dx": {
+            "default": 8,
+            "maximum": 1024,
+            "minimum": -1024,
+            "title": "Dx",
+            "type": "integer"
+          },
+          "dy": {
+            "default": 12,
+            "maximum": 1024,
+            "minimum": -1024,
+            "title": "Dy",
+            "type": "integer"
+          },
+          "blur": {
+            "default": 10,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "spread": {
+            "default": 0,
+            "maximum": 32,
+            "minimum": 0,
+            "title": "Spread",
+            "type": "integer"
+          }
+        },
+        "title": "Shadow",
+        "type": "object"
+      },
+      "Tint": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "tint",
+            "default": "tint",
+            "title": "Op",
+            "type": "string"
+          },
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "color"
+        ],
+        "title": "Tint",
+        "type": "object"
+      },
+      "Trim": {
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "default": "all",
+            "enum": [
+              "all",
+              "largest"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
+          "margin": {
+            "default": 0,
+            "maximum": 256,
+            "minimum": 0,
+            "title": "Margin",
+            "type": "integer"
+          },
+          "clean_lower_edge": {
+            "default": false,
+            "title": "Clean Lower Edge",
+            "type": "boolean"
+          },
+          "op": {
+            "const": "trim",
+            "default": "trim",
+            "title": "Op",
+            "type": "string"
+          },
+          "padding": {
+            "default": 0,
+            "maximum": 256,
+            "minimum": 0,
+            "title": "Padding",
+            "type": "integer"
+          }
+        },
+        "title": "Trim",
+        "type": "object"
+      },
+      "RemoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/Recipe"
+          }
+        },
+        "required": [
+          "source",
+          "recipe"
+        ],
+        "title": "RemoteRequest",
+        "type": "object"
+      },
+      "RemoteResize": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Resize"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source",
+          "options"
+        ],
+        "title": "RemoteResize",
+        "type": "object"
+      },
+      "Thumbnail": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "const": "resize",
+            "default": "resize",
+            "title": "Op",
+            "type": "string"
+          },
+          "width": {
+            "default": 150,
+            "maximum": 8192,
+            "minimum": 1,
+            "title": "Width",
+            "type": "integer"
+          },
+          "height": {
+            "default": 150,
+            "maximum": 8192,
+            "minimum": 1,
+            "title": "Height",
+            "type": "integer"
+          },
+          "shrink_only": {
+            "const": true,
+            "default": true,
+            "title": "Shrink Only",
+            "type": "boolean"
+          },
+          "fit": {
+            "const": "contain",
+            "default": "contain",
+            "title": "Fit",
+            "type": "string"
+          }
+        },
+        "title": "Thumbnail",
+        "type": "object"
+      },
+      "RemoteThumbnail": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Thumbnail"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteThumbnail",
+        "type": "object"
+      },
+      "RemoteCrop": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Crop"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source",
+          "options"
+        ],
+        "title": "RemoteCrop",
+        "type": "object"
+      },
+      "RemoteFlip": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Flip"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteFlip",
+        "type": "object"
+      },
+      "RemoteRotate": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Rotate"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source",
+          "options"
+        ],
+        "title": "RemoteRotate",
+        "type": "object"
+      },
+      "RemoteAdjust": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Adjust"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteAdjust",
+        "type": "object"
+      },
+      "RemoteEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source",
+          "options"
+        ],
+        "title": "RemoteEffect",
+        "type": "object"
+      },
+      "RemoteEnhance": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Enhance"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteEnhance",
+        "type": "object"
+      },
+      "RemoteBackgroundRemoval": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/BackgroundRemoval"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteBackgroundRemoval",
+        "type": "object"
+      },
+      "RemoteTrim": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Trim"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteTrim",
+        "type": "object"
+      },
+      "RemoteCloseMask": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/CloseMask"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteCloseMask",
+        "type": "object"
+      },
+      "RemoteCanvas": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Canvas"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteCanvas",
+        "type": "object"
+      },
+      "RemoteLogo": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Logo"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemoteLogo",
+        "type": "object"
+      },
+      "RemotePortrait": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "maxLength": 8192,
+            "title": "Source",
+            "type": "string"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Portrait"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RemotePortrait",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

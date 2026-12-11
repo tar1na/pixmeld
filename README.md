@@ -38,7 +38,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
   -F file=@samples/photo.jpg -F 'recipe=<examples/thumbnail.json' -o thumbnail.jpg
 ```
 
-Open [the local interactive docs](http://localhost:8000/docs) for the routes. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
+The [HTTP API reference](docs/api.md) documents every endpoint, field and error, and a running server serves interactive docs at http://localhost:8000/docs. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
 
 ```sh
 curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
@@ -74,11 +74,11 @@ A recipe applies operations in order, then encodes once. This example trims empt
 | `remove-background.v1` | AI cutout with the fast model, one-pixel gap closing, and a crop around the largest subject. Set trim to null to keep the source frame. |
 | `enhance.v1` | Preset styles photo, detail, denoise, and outline. |
 
-The [recipe schema](http://localhost:8000/v1/recipe-schema) specifies all fields, enums, bounds, and defaults. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG. PNG output keeps an alpha channel even when every pixel is opaque, so a JPEG photo saved as PNG becomes RGBA. The exception is a recipe that only resizes a JPEG without an embedded color profile, which stays RGB. WebP and JPEG output of an opaque result has no alpha channel. To get JPEG for opaque results and PNG for transparent ones, set the output format to `auto`.
+The [API reference](docs/api.md#schemas) lists every field, enum, bound and default, and a running server serves the same JSON Schema at `/v1/recipe-schema`. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG. PNG output keeps an alpha channel even when every pixel is opaque, so a JPEG photo saved as PNG becomes RGBA. The exception is a recipe that only resizes a JPEG without an embedded color profile, which stays RGB. WebP and JPEG output of an opaque result has no alpha channel. To get JPEG for opaque results and PNG for transparent ones, set the output format to `auto`.
 
 ## HTTP API
 
-For a single task, post an image directly to a [named image endpoint](docs/image-endpoints.md), such as `/v1/images/remove-background`, `/v1/images/portrait`, or `/v1/images/trim`. Use a recipe for a sequence or a durable job.
+For a single task, post an image directly to a [named image endpoint](docs/image-endpoints.md), such as `/v1/images/remove-background`, `/v1/images/portrait`, or `/v1/images/trim`. Use a recipe for a sequence or a durable job. The [HTTP API reference](docs/api.md) covers every request and response in detail, and [openapi.json](docs/openapi.json) has the same schema for API clients and code generators.
 
 | Request | Response |
 |---|---|
@@ -105,6 +105,6 @@ The Compose port binds to localhost. Local mode uses one shared caller identity.
 - **Composition.** Canvas dimensions accept pixels, source (original oriented source dimension), or aspect (derive from the other dimension and the original source ratio). Position the subject with margin, headroom, fill_below_headroom and shoulder_crop. For a background asset, choose cover, contain, or stretch and set background_opacity, background_blur, and background_tint. A structured shadow accepts color, opacity, dx, dy, blur, and spread. Portrait clean_lower_edge trims detached lower specks. Logo trim=false preserves the full canvas and padding adds a transparent border independently.
 - **Color and encoding.** Adjust.lighten adds a fraction of full brightness to each RGB channel. The [photo](examples/photo.v1.json), [detail](examples/detail.v1.json), and [denoise](examples/denoise.v1.json) recipes illustrate enhancement. Explicit output.format=auto resolves based on final transparency. WebP accepts lossless=true. Existing recipes default to PNG.
 
-[Operations and scaling](docs/operations.md) · [Release notes, verification, and rollback](docs/release-notes.md) · [Measured performance](bench/README.md) · [Portrait comparison](bench/quality-report.md) · [Migrating from the original service](docs/parity.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts) · [Third-party notices](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[HTTP API reference](docs/api.md) · [Operations and scaling](docs/operations.md) · [Release notes, verification, and rollback](docs/release-notes.md) · [Measured performance](bench/README.md) · [Portrait comparison](bench/quality-report.md) · [Migrating from the original service](docs/parity.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts) · [Third-party notices](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE). Set `PIXMELD_SOURCE_URL` to a downloadable corresponding-source location for the exact revision you operate, accessible to your network users. The service exposes the location at `/source`.

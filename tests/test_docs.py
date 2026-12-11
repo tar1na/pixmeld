@@ -1,5 +1,6 @@
 """Keep published recipes, endpoint examples and JSON snippets in step with the schema."""
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -38,3 +39,15 @@ def test_json_snippets_validate(doc):
             TASK_MAP["remove-background"].remote.model_validate(block)
         else:
             Recipe.model_validate(block)
+
+
+def test_api_reference_is_current():
+    spec = importlib.util.spec_from_file_location(
+        "api_docs", ROOT / "scripts/api_docs.py"
+    )
+    api_docs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(api_docs)
+    for path, text in api_docs.generated().items():
+        assert path.read_text() == text, (
+            f"run python scripts/api_docs.py to update {path.name}"
+        )
