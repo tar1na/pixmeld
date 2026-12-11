@@ -12,7 +12,7 @@ dependencies = [
     "uvicorn>=0.35",
     "python-multipart>=0.0.20",
     "pillow>=11",
-    "numpy>=1.26,<2.3",
+    "numpy>=1.26,<2.5",
     "pyvips[binary]>=3",
     "pymupdf>=1.25",
     "certifi",
