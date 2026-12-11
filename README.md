@@ -45,7 +45,7 @@ A recipe applies operations in order, then encodes once. This example trims empt
 | `remove-background.v1` | AI cutout with the fast model, one-pixel gap closing, and a crop around the largest subject. Set trim to null to keep the source frame. |
 | `enhance.v1` | Preset styles photo, detail, denoise, and outline. |
 
-The [recipe schema](http://localhost:8000/v1/recipe-schema) specifies all fields, enums, bounds, and defaults. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG.
+The [recipe schema](http://localhost:8000/v1/recipe-schema) specifies all fields, enums, bounds, and defaults. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG. PNG output keeps an alpha channel even when every pixel is opaque, so a JPEG photo saved as PNG becomes RGBA. The exception is a recipe that only resizes a JPEG without an embedded color profile, which stays RGB. WebP and JPEG output of an opaque result has no alpha channel. To get JPEG for opaque results and PNG for transparent ones, set the output format to `auto`.
 
 ## HTTP API
 

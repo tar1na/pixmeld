@@ -19,7 +19,7 @@ Send a single task to `POST /v1/images/{task}`. The response contains the encode
 | logo | `{"trim_region":"all","padding":12,"color":"#000000"}` | logo.v1 |
 | portrait | `{"layout":{"width":800,"height":600,"shadow":true}}` | portrait.v1 |
 
-**Upload.** Use multipart fields `file`, optional `background`, and JSON text fields `options` and `output`. Resize, crop, rotate and effect require options; other tasks have defaults. Output defaults to PNG. To crop a cutout around its main subject and add eight transparent pixels:
+**Upload.** Use multipart fields `file`, optional `background`, and JSON text fields `options` and `output`. Resize, crop, rotate and effect require options; other tasks have defaults. Output defaults to PNG, which keeps an alpha channel: every task except resize and thumbnail turns an opaque JPEG into an RGBA PNG. Send `output={"format":"jpeg"}`, or `{"format":"auto"}` to keep PNG for transparent results. To crop a cutout around its main subject and add eight transparent pixels:
 
 ```sh
 curl --fail-with-body -sS http://localhost:8000/v1/images/trim \
