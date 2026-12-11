@@ -152,7 +152,7 @@ def wing_cells():
     """
     x0, y0 = 282, 460  # on the same 20-unit grid as the talons
     spans = [
-        (1, 6),
+        (0, 6),
         (0, 6),
         (0, 6),
         (0, 6),  # shoulder, mostly behind the facial disc
@@ -169,13 +169,13 @@ def wing_cells():
         (3, 6),
         (4, 6),
         (4, 6),
-        (5, 6),
-        (5, 6),
-        (5, 6),
-        (6, 6),  # feather tips, clear of the talons
+        (5, 7),
+        (5, 7),
+        (6, 7),
+        (6, 6),  # feather tips, beside the talons
     ]
     # lower edge of each colour band at the outer edge, in rows; bands slope inward
-    band_ends = [4, 7, 10, 13]
+    band_ends = [4, 8, 12, 16]
     cells = {}
     for row, (first, last) in enumerate(spans):
         for col in range(first, last + 1):
