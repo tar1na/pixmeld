@@ -1,8 +1,32 @@
+<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: a drop holding a small sunset landscape, with the picture breaking into pixels on its left" width="200"></p>
+
 # PixMeld
 
-PixMeld turns a photo and a JSON recipe into a finished image. Use it to make thumbnails, cut out portraits, clean up transparent logos, or render the first page of a PDF. Run it on a single CPU server with one container and a persistent volume.
+PixMeld is an image service you run on your own server. You send it a picture and say what you want done, and it sends back the finished image: a thumbnail, a portrait with the background removed, a tidied-up logo, a sharper photo, or a preview of a PDF's first page.
 
-To run the prebuilt image without a checkout, use the [standalone deployment guide](deploy/README.md). Each [release](https://github.com/tar1na/pixmeld/releases) includes digest-pinned Compose files for a local install and for a shared HTTPS server.
+It is meant for websites and apps that do the same image work again and again, such as product photos, staff portraits or user uploads, and that want to keep those images on their own hardware instead of sending them to an outside service. PixMeld runs as one Docker container on an ordinary server. It needs no GPU, and once you have downloaded the model, background removal runs entirely on your server.
+
+## What it can do
+
+| Job | What you get |
+|---|---|
+| Resize and crop | Thumbnails, images that fit inside a box, or an exact crop. |
+| Remove a background | A transparent cutout of a person or product, made by a U²-Net model. |
+| Portraits | A cutout placed on a solid color or on your own background image, with optional headroom and a soft shadow. |
+| Logos | The background keyed out of an opaque logo, empty space trimmed and, if you like, a new color. |
+| Photo touch-ups | Sharpening, noise reduction, local contrast, or an outline-drawing effect. |
+| PDFs and GIFs | A picture of a PDF's first page, or an animated GIF that keeps its frame timing. |
+
+PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF, and writes PNG, JPEG, WebP or GIF.
+
+## How it works
+
+There are two ways to ask for an image:
+
+- **One task.** Post the image to a [named endpoint](docs/image-endpoints.md), such as `/v1/images/thumbnail` or `/v1/images/remove-background`, and the finished image comes back in the response.
+- **A recipe.** For several steps, send a short JSON recipe with the image, for example "trim, resize, then save as WebP". PixMeld applies the steps in order and returns the result in the same way.
+
+For slow work, or when a client needs to retry safely, submit the recipe as a job instead and collect the result when it is ready. Jobs are kept in a small database on disk, and finished results stay available for 24 hours by default.
 
 ## Try it
 
@@ -16,7 +40,14 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
   -F file=@samples/photo.jpg -F 'recipe=<examples/thumbnail.json' -o thumbnail.jpg
 ```
 
-Open [the local interactive docs](http://localhost:8000/docs) for the routes. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model.
+Open [the local interactive docs](http://localhost:8000/docs) for the routes. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
+  -F file=@samples/portrait.png -o cutout.png
+```
+
+To run the prebuilt image on a server without a checkout, use the [standalone deployment guide](deploy/README.md). Each [release](https://github.com/tar1na/pixmeld/releases) includes digest-pinned Compose files for a local install and for a shared HTTPS server.
 
 For local development with Python 3.11 or 3.12:
 
