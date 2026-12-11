@@ -4,12 +4,10 @@ python scripts/logo.py docs/images/pixmeld-logo.svg [--tile]
 """
 
 import math
-import random
 import sys
 
 BG = "#191426"
 HEAD = "#5A3F8C"
-HEAD_DARK = "#4A3477"
 CHEST = "#77589F"
 CHEVRON = "#9C80C4"
 DISC = "#F4E6D4"
@@ -126,51 +124,7 @@ def iris(cx, cy, R, r0, rot):
     return parts
 
 
-def wing_cells(seed=4):
-    """Left wing as pixel cells (col counted outward from the body, row downward)."""
-    rng = random.Random(seed)
-    # Leading edge and feather-tip line per column, drawn like a sprite: a broad
-    # wing that rises outward and rounds off at the tip.
-    tops = [9, 8, 8, 7, 6, 6, 5, 4, 4, 3, 2, 2, 1, 1, 2, 4]
-    tips = [20, 20, 21, 21, 21, 22, 22, 22, 22, 22, 21, 21, 20, 18, 16, 13]
-    cells = {}
-    # Feather layers, as fractions of each feather's length: coverts, then flight feathers
-    layers = [(0.10, 0), (0.28, 1), (0.50, 2), (0.74, 3), (1.0, 4)]
-    for c, (top, tip) in enumerate(zip(tops, tips)):
-        inner = c % 2 == 0
-        length = tip - top
-        prev = top - 1
-        for frac, band in layers:
-            bottom = top + round(length * frac) - (0 if inner else 1)
-            light, shade = BANDS[band]
-            for r in range(prev + 1, bottom + 1):
-                # a lit and a shaded column per feather, and a darker tip
-                cells[(c, r)] = shade if (inner and band > 0) or r == bottom else light
-            prev = max(prev, bottom)
-        # pixels coming loose below the feather tips
-        if 3 <= c <= 13 and inner and rng.random() < 0.65:
-            gap = rng.choice([2, 3])
-            cells[(c + rng.choice([0, 1]), prev + gap)] = BANDS[4][0]
-            if rng.random() < 0.45:
-                cells[(c + 1, prev + gap + rng.choice([2, 3]))] = BANDS[3][0]
-    return cells
-
-
-def build(tile=False):
-    parts = ['<g shape-rendering="crispEdges">']
-    # Wings: pixel sprites, mirrored. The inner column tucks behind the body.
-    shoulder_x, shoulder_y = 382, 352
-    for (c, r), color in sorted(wing_cells().items()):
-        x = shoulder_x - (c + 1) * CELL
-        y = shoulder_y + r * CELL
-        parts.append(
-            f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="{color}"/>'
-        )
-        parts.append(
-            f'<rect x="{2 * CX - x - CELL}" y="{y}" width="{CELL}" height="{CELL}" fill="{color}"/>'
-        )
-    parts.append("</g>")
-
+def owl_outline():
     tuft = (316, 188)
     left = catmull([(512, 302), (452, 292), (392, 268), tuft])[:-1] + catmull(
         [
@@ -185,14 +139,65 @@ def build(tile=False):
             (512, 840),
         ]
     )
-    body = left + mirror(left)[1:-1]
-    art = [poly(body, HEAD)]
-    # side shading so the wings read as attached behind the body
-    shade = catmull(
-        [(300, 520), (330, 640), (380, 740), (440, 805), (330, 860), (250, 600)],
-        closed=True,
-    )
-    art += [poly(shade, HEAD_DARK), poly(mirror(shade), HEAD_DARK)]
+    return left + mirror(left)[1:-1]
+
+
+def wing_cells():
+    """Left wing folded down the side of the body, as {(x, y): colour} pixel cells.
+
+    Drawn like a sprite: each row is a span of columns, following the body's edge
+    and bulging out a little toward the bottom, where the long feathers end in
+    stepped tips beside the talons. Feather rows run in colour bands that slope
+    down toward the chest, each ending in a zigzag of darker tips.
+    """
+    x0, y0 = 282, 460  # on the same 20-unit grid as the talons
+    spans = [
+        (1, 6),
+        (0, 6),
+        (0, 6),
+        (0, 6),  # shoulder, mostly behind the facial disc
+        (1, 6),
+        (1, 6),
+        (1, 6),
+        (1, 6),
+        (1, 6),
+        (1, 6),
+        (2, 6),
+        (2, 6),
+        (2, 6),
+        (3, 6),
+        (3, 6),
+        (4, 6),
+        (4, 6),
+        (5, 6),
+        (5, 6),
+        (5, 6),
+        (6, 6),  # feather tips, clear of the talons
+    ]
+    # lower edge of each colour band at the outer edge, in rows; bands slope inward
+    band_ends = [4, 7, 10, 13]
+    cells = {}
+    for row, (first, last) in enumerate(spans):
+        for col in range(first, last + 1):
+            drop = col * 0.4 + (1 if col % 2 else 0)
+            band = next((i for i, end in enumerate(band_ends) if row < end + drop), 4)
+            light, shade = BANDS[band]
+            edge = band < 4 and row + 1 >= band_ends[band] + drop
+            tip = row == len(spans) - 1 or (
+                row + 1 < len(spans)
+                and not spans[row + 1][0] <= col <= spans[row + 1][1]
+            )
+            cells[(x0 + col * CELL, y0 + row * CELL)] = shade if edge or tip else light
+    # a couple of pixels coming loose below the tips
+    cells[(x0 + 4 * CELL, y0 + (len(spans) + 1) * CELL)] = BANDS[4][0]
+    cells[(x0 + 6 * CELL, y0 + (len(spans) + 2) * CELL)] = BANDS[3][0]
+    return cells
+
+
+def build(tile=False):
+    body = owl_outline()
+    clip = f'<clipPath id="owl"><polygon points="{fmt(body)}"/></clipPath>'
+    base = [poly(body, HEAD)]
     chest = catmull(
         [
             (430, 600),
@@ -206,41 +211,55 @@ def build(tile=False):
         ],
         closed=True,
     )
-    art.append(poly(chest, CHEST))
+    base.append(poly(chest, CHEST))
     for row, y in enumerate(range(640, 800, 34)):
         count = 3 if row % 2 == 0 else 2
         for j in range(count):
-            art.append(chevron(CX + (j - (count - 1) / 2) * 50, y, CHEVRON))
+            base.append(chevron(CX + (j - (count - 1) / 2) * 50, y, CHEVRON))
+    parts = [f'<g clip-path="url(#owl)">{"".join(base)}</g>']
+
+    # Wings: pixel sprites resting on both sides of the body, mirrored
+    cells = wing_cells()
+    wing = []
+    for (x, y), color in sorted(cells.items()):
+        wing.append(
+            f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="{color}"/>'
+        )
+        wing.append(
+            f'<rect x="{2 * CX - x - CELL}" y="{y}" width="{CELL}" height="{CELL}" fill="{color}"/>'
+        )
+    # retro pixel talons
+    for x0 in (452, 532):
+        for dx, dy in ((0, 0), (20, 0), (40, 0), (0, 20), (40, 20)):
+            wing.append(
+                f'<rect x="{x0 + dx - 10}" y="{824 + dy}" width="{CELL}" height="{CELL}" fill="{BEAK}"/>'
+            )
+    parts.append('<g shape-rendering="crispEdges">' + "".join(wing) + "</g>")
+
+    # face on top: the facial disc overlaps the tops of the wings
+    face = []
     for ex in (432, 592):
-        art.append(circle(ex, 452, 122, DISC))
-        art.append(circle(ex, 458, 100, DISC_IN))
+        face.append(circle(ex, 452, 122, DISC))
+        face.append(circle(ex, 458, 100, DISC_IN))
     brow = [(300, 352), (500, 410), (512, 446), (480, 398), (318, 380)]
-    art += [poly(brow, DARK), poly(mirror(brow), DARK)]
-    art += iris(432, 462, 74, 24, 14) + iris(592, 462, 74, 24, 46)
+    face += [poly(brow, DARK), poly(mirror(brow), DARK)]
+    face += iris(432, 462, 74, 24, 14) + iris(592, 462, 74, 24, 46)
     beak = (
         catmull([(494, 494), (512, 486), (530, 494)])
         + catmull([(530, 494), (526, 540), (512, 578)])
         + catmull([(512, 578), (498, 540), (494, 494)])
     )
-    art += [poly(beak, BEAK), poly([(512, 520), (526, 512), (512, 578)], BEAK_SHADE)]
-    clip = f'<clipPath id="owl"><polygon points="{fmt(body)}"/></clipPath>'
-    parts.append(f'<g clip-path="url(#owl)">{"".join(art)}</g>')
-    # retro pixel talons below the body
-    talons = [
-        f'<rect x="{x0 + dx - 10}" y="{824 + dy}" width="{CELL}" height="{CELL}" fill="{BEAK}"/>'
-        for x0 in (452, 532)
-        for dx, dy in ((0, 0), (20, 0), (40, 0), (0, 20), (40, 20))
-    ]
-    parts.append('<g shape-rendering="crispEdges">' + "".join(talons) + "</g>")
+    face += [poly(beak, BEAK), poly([(512, 520), (526, 512), (512, 578)], BEAK_SHADE)]
+    parts.append(f'<g clip-path="url(#owl)">{"".join(face)}</g>')
 
-    # bounds: wings span the width; body from the tufts to the talons
-    left_x = shoulder_x - 16 * CELL
-    minx, maxx, miny, maxy = left_x, 2 * CX - left_x, 150, 900
-    pad = 24
+    xs = [x for x, _ in body] + [x for x, _ in cells]
+    ys = [y for _, y in body] + [y + CELL for _, y in cells] + [864]
+    minx, maxx, miny, maxy = min(xs), 2 * CX - min(xs), min(ys), max(ys)
+    pad = 16
     defs = f"<defs>{clip}</defs>"
     if tile:
         size = 1024
-        s = 0.84 * size / max(maxx - minx, maxy - miny)
+        s = 0.8 * size / max(maxx - minx, maxy - miny)
         tx, ty = size / 2 - s * (minx + maxx) / 2, size / 2 - s * (miny + maxy) / 2
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="PixMeld">{defs}'
@@ -249,7 +268,7 @@ def build(tile=False):
             + "</g></svg>"
         )
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{minx - pad} {miny - pad} {maxx - minx + 2 * pad} {maxy - miny + 2 * pad}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{minx - pad:.0f} {miny - pad:.0f} {maxx - minx + 2 * pad:.0f} {maxy - miny + 2 * pad:.0f}" '
         f'role="img" aria-label="PixMeld">{defs}' + "".join(parts) + "</svg>"
     )
 

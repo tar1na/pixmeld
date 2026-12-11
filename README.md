@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: an owl with camera-aperture eyes, spreading wings made of retro pixels" width="240"></p>
+<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: an owl with camera-aperture eyes and folded wings made of retro pixels" width="150"></p>
 
 # PixMeld
 
