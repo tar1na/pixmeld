@@ -242,7 +242,17 @@ class Rehearsal:
     def clean(self):
         self.stop()
         for volume in reversed(self.volumes):
-            docker("volume", "rm", volume)
+            # --rm removes a stopped container asynchronously, so its volume
+            # can still be in use for a moment after docker stop returns.
+            wait(
+                lambda: (
+                    subprocess.run(
+                        ["docker", "volume", "rm", volume], capture_output=True
+                    ).returncode
+                    == 0
+                ),
+                30,
+            )
 
 
 if __name__ == "__main__":
