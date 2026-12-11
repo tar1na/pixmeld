@@ -287,9 +287,9 @@ def build(tile=False, name=False):
     ys = [y for _, y in body] + [y + CELL for _, y in cells] + [864]
     minx, maxx, miny, maxy = min(xs), 2 * CX - min(xs), min(ys), max(ys)
     if name:
-        cell = 42
+        cell = 36
         top = (miny + maxy) / 2 - 7 * cell / 2
-        letters, maxx = name_cells("PixMeld", maxx + 2 * cell, top, cell)
+        letters, maxx = name_cells("PixMeld", maxx + 160, top, cell)
         parts.append('<g shape-rendering="crispEdges">' + "".join(letters) + "</g>")
     pad = 16
     defs = f"<defs>{clip}</defs>"
