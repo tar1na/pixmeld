@@ -1,6 +1,8 @@
 """Draw the PixMeld owl logo: a vector owl with aperture eyes and pixel-art wings.
 
-python scripts/logo.py docs/images/pixmeld-logo.svg [--tile]
+python scripts/logo.py docs/images/pixmeld-logo.svg [--tile | --name]
+
+--name puts the PixMeld name, in pixel letters, to the right of the owl.
 """
 
 import math
@@ -191,7 +193,49 @@ def wing_cells():
     return cells
 
 
-def build(tile=False):
+# Pixel letters, 7 rows tall: capitals and ascenders use every row, lowercase the bottom 5.
+GLYPHS = {
+    "P": ["#####.", "##..##", "##..##", "#####.", "##....", "##....", "##...."],
+    "i": ["##", "..", "##", "##", "##", "##", "##"],
+    "x": [".......", ".......", "##...##", ".##.##.", "..###..", ".##.##.", "##...##"],
+    "M": ["##...##", "###.###", "#######", "##.#.##", "##...##", "##...##", "##...##"],
+    "e": ["......", "......", ".####.", "##..##", "######", "##....", ".####."],
+    "l": ["##.", "##.", "##.", "##.", "##.", "##.", ".##"],
+    "d": ["....##", "....##", ".#####", "##..##", "##..##", "##..##", ".#####"],
+}
+# one colour per letter row, top to bottom, from the wing bands
+NAME_ROWS = [
+    BANDS[0][0],
+    BANDS[0][0],
+    BANDS[2][0],
+    BANDS[2][0],
+    BANDS[3][0],
+    BANDS[3][0],
+    BANDS[4][0],
+]
+
+
+def name_cells(text, x, y, cell):
+    """Pixel letters with a dark drop shadow; returns (rects, right edge)."""
+    shadow, letters = [], []
+    off = cell / 4
+    for ch in text:
+        glyph = GLYPHS[ch]
+        for r, line in enumerate(glyph):
+            for c, bit in enumerate(line):
+                if bit == "#":
+                    px, py = x + c * cell, y + r * cell
+                    shadow.append(
+                        f'<rect x="{px + off:g}" y="{py + off:g}" width="{cell}" height="{cell}" fill="{DARK}"/>'
+                    )
+                    letters.append(
+                        f'<rect x="{px:g}" y="{py:g}" width="{cell}" height="{cell}" fill="{NAME_ROWS[r]}"/>'
+                    )
+        x += (len(glyph[0]) + 1) * cell
+    return shadow + letters, x - cell + off
+
+
+def build(tile=False, name=False):
     body = owl_outline()
     clip = f'<clipPath id="owl"><polygon points="{fmt(body)}"/></clipPath>'
     base = [poly(body, HEAD)]
@@ -250,6 +294,11 @@ def build(tile=False):
     xs = [x for x, _ in body] + [x for x, _ in cells]
     ys = [y for _, y in body] + [y + CELL for _, y in cells] + [864]
     minx, maxx, miny, maxy = min(xs), 2 * CX - min(xs), min(ys), max(ys)
+    if name:
+        cell = 42
+        top = (miny + maxy) / 2 - 7 * cell / 2
+        letters, maxx = name_cells("PixMeld", maxx + 2 * cell, top, cell)
+        parts.append('<g shape-rendering="crispEdges">' + "".join(letters) + "</g>")
     pad = 16
     defs = f"<defs>{clip}</defs>"
     if tile:
@@ -270,4 +319,4 @@ def build(tile=False):
 
 if __name__ == "__main__":
     with open(sys.argv[1], "w") as f:
-        f.write(build(tile="--tile" in sys.argv))
+        f.write(build(tile="--tile" in sys.argv, name="--name" in sys.argv))

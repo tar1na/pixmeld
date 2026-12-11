@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: an owl with camera-aperture eyes and folded wings made of retro pixels" width="150"></p>
-
-# PixMeld
+<h1 align="center"><img src="docs/images/pixmeld-lockup.svg" alt="PixMeld" width="480"></h1>
 
 PixMeld is an image service you run on your own server. You send it a picture and say what you want done, and it sends back the finished image: a thumbnail, a portrait with the background removed, a tidied-up logo, a sharper photo, or a preview of a PDF's first page.
 
