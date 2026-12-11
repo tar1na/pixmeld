@@ -16,7 +16,7 @@ This first public release targets a single Linux x86-64 CPU host running Docker 
 
 0.2.0 uses the same on-disk schema as 0.2.0rc2 through 0.2.0rc4.
 
-1. Drain callers, stop PixMeld and back up the **whole data volume**, including the SQLite database, artifacts and models. Keep the prior Compose file and its configuration. Pilot installs keep their rc4 files in [deploy/pilot](../deploy/pilot/).
+1. Drain callers, stop PixMeld and back up the **whole data volume**, including the SQLite database, artifacts and models. Keep the prior Compose file and its configuration. Pilot installs keep their rc4 files in [deploy/pilot](https://github.com/tar1na/pixmeld/tree/main/deploy/pilot).
 2. Replace the Compose file with the release file of the same name, so the project and volume names stay the same. Start it against the volume. Check /ready and model_files, download a known result, retry its idempotency key, let queued jobs finish and run a portrait. Use the same API keys across the upgrade.
 3. For rollback, stop 0.2.0 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.0 volume. Retain that volume for recovery.
 
@@ -24,7 +24,7 @@ The release check builds the 0.2.0rc4 pilot revision and the candidate, freezes 
 
 ## Release files and verification
 
-Each release attaches the tested wheel, source distribution, exact Git source archive, these notes, the rehearsal evidence, the deployment kit and SHA256SUMS. Run `sha256sum -c SHA256SUMS` in the directory holding the downloaded files. image.txt names the immutable registry digest; the version tag resolves to the same index. See [the deployment guide](../deploy/README.md) to inspect the SBOM and provenance attestations.
+Each release attaches the tested wheel, source distribution, exact Git source archive, these notes, the rehearsal evidence, the deployment kit and SHA256SUMS. Run `sha256sum -c SHA256SUMS` in the directory holding the downloaded files. image.txt names the immutable registry digest; the version tag resolves to the same index. See [the deployment guide](https://github.com/tar1na/pixmeld/blob/main/deploy/README.md) to inspect the SBOM and provenance attestations.
 
 ## Publishing a release (maintainers)
 
