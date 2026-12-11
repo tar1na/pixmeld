@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: a drop holding a small sunset landscape, with the picture breaking into pixels on its left" width="200"></p>
+<p align="center"><img src="docs/images/pixmeld-logo.svg" alt="PixMeld logo: an owl with camera-aperture eyes, spreading wings made of retro pixels" width="240"></p>
 
 # PixMeld
 
