@@ -116,6 +116,23 @@ EXAMPLES = {
             }
         },
     ),
+    "photo-grayscale": (
+        "photo",
+        "/v1/render",
+        {
+            "recipe": {
+                "version": 1,
+                "operations": [
+                    {"op": "effect", "kind": "local_contrast"},
+                    {"op": "effect", "kind": "grayscale"},
+                    {"op": "effect", "kind": "autocontrast"},
+                    {"op": "adjust", "contrast": 1.15},
+                    {"op": "effect", "kind": "sharpen", "radius": 1},
+                ],
+                "output": {"format": "jpeg", "quality": 90},
+            }
+        },
+    ),
     "autocontrast-after": (
         "autocontrast",
         "/v1/images/effect",

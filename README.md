@@ -74,17 +74,24 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
   -o logo-white-on-black.png
 ```
 
-**Brighten a dull phone photo.** A three-step recipe lifts the exposure, adds contrast and color, brings out local contrast and sharpens a little.
+**Brighten a dull phone photo, or make it black and white.** A three-step recipe lifts the exposure, adds contrast and color, brings out local contrast and sharpens a little. For black and white, a recipe brings out local contrast first, drops the color, then stretches the tones so the darkest parts reach black and the sky reaches near white, adds a little contrast and sharpens.
 
-| Before | After |
-|:---:|:---:|
-| <img src="docs/images/examples/photo-before.jpg" alt="A hazy, dim photo of a harbour town at dusk" width="380"> | <img src="docs/images/examples/photo-after.webp" alt="The same harbour, brighter and more colorful" width="380"> |
+| Before | Color | Black and white |
+|:---:|:---:|:---:|
+| <img src="docs/images/examples/photo-before.jpg" alt="A hazy, dim photo of a harbour town at dusk" width="260"> | <img src="docs/images/examples/photo-after.webp" alt="The same harbour, brighter and more colorful" width="260"> | <img src="docs/images/examples/photo-grayscale.webp" alt="The same harbour in black and white, from deep black shadows to a bright sky" width="260"> |
 
 ```sh
+# Color
 curl --fail-with-body -sS http://localhost:8000/v1/render \
   -F file=@harbour.jpg \
   -F 'recipe={"version":1,"operations":[{"op":"adjust","lighten":0.06,"contrast":1.2,"saturation":1.25},{"op":"effect","kind":"local_contrast"},{"op":"effect","kind":"sharpen","radius":1}],"output":{"format":"jpeg","quality":90}}' \
   -o harbour-edited.jpg
+
+# Black and white
+curl --fail-with-body -sS http://localhost:8000/v1/render \
+  -F file=@harbour.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"effect","kind":"local_contrast"},{"op":"effect","kind":"grayscale"},{"op":"effect","kind":"autocontrast"},{"op":"adjust","contrast":1.15},{"op":"effect","kind":"sharpen","radius":1}],"output":{"format":"jpeg","quality":90}}' \
+  -o harbour-bw.jpg
 ```
 
 **Fix or restyle a photo with one effect.** Autocontrast stretches each color channel to its full range, which takes the color cast and haze out of a faded print. Denoise is a median filter that removes isolated specks, as from dust on a scan or dead sensor pixels; specks were added to this photo for the example. The outline style smooths the photo, then traces its edges as a line drawing.
