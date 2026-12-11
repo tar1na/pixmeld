@@ -134,7 +134,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
   -F file=@samples/portrait.png -o cutout.png
 ```
 
-To run the prebuilt image on a server without a checkout, use the [standalone deployment guide](deploy/README.md). Each [release](https://github.com/tar1na/pixmeld/releases) includes digest-pinned Compose files for a local install and for a shared HTTPS server.
+To run the prebuilt image on a server without a checkout, follow [Run it on an Ubuntu server](#run-it-on-an-ubuntu-server) below or the [standalone deployment guide](deploy/README.md). Each [release](https://github.com/tar1na/pixmeld/releases) includes digest-pinned Compose files for a local install and for a shared HTTPS server.
 
 For local development with Python 3.11 or 3.12:
 
@@ -142,6 +142,83 @@ For local development with Python 3.11 or 3.12:
 uv sync --locked --python 3.11 --extra ai
 uv run --no-sync pixmeld serve
 ```
+
+## Run it on an Ubuntu server
+
+These steps set up PixMeld as an HTTPS service that only processes requests carrying an API key. They use the release's `compose.https.yaml`: Caddy obtains a certificate for your hostname and passes requests on to PixMeld, which checks the key.
+
+You need:
+
+- An x86-64 server running Ubuntu 22.04, 24.04 or 26.04. The image is built for amd64 only, so `dpkg --print-architecture` must print `amd64`.
+- A DNS name, such as images.example.org, pointing at the server, with inbound TCP ports 80 and 443 open in your provider's firewall.
+- At least 4 GB of memory. The PixMeld container may use up to 3 GiB.
+
+**1. Install Docker.** The Compose files need the Compose plugin 2.23.1 or later, so install Docker Engine from [Docker's apt repository](https://docs.docker.com/engine/install/ubuntu/):
+
+```sh
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo docker compose version
+```
+
+On Ubuntu, Docker starts at boot by default.
+
+**2. Download the Compose file and create a key.** Work in a directory of your own on the server:
+
+```sh
+mkdir ~/pixmeld && cd ~/pixmeld
+curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.https.yaml
+install -d -m 700 secrets
+(umask 077; openssl rand -hex 32 > secrets/api_keys)
+chmod 444 secrets/api_keys
+printf 'PIXMELD_DOMAIN=%s\n' images.example.org > .env
+```
+
+Replace images.example.org with your hostname. `secrets/api_keys` holds one key per line. The container runs as its own user, which needs the read bit on the file, and the private directory keeps other users on the server away from it.
+
+**3. Start the service.**
+
+```sh
+sudo docker compose -f compose.https.yaml pull
+sudo docker compose -f compose.https.yaml run --rm --no-deps pixmeld pixmeld preflight --require-auth
+sudo docker compose -f compose.https.yaml up -d --wait
+```
+
+Preflight stops here if there is no key or the data volume is not writable. Both containers restart after a crash or a reboot (`restart: unless-stopped`), so PixMeld runs as a service without a systemd unit of its own. Only Caddy publishes ports (80 and 443). Docker opens published ports itself, bypassing ufw rules, and the PixMeld container publishes none.
+
+**4. Check that the key is required.** With a photo on the server:
+
+```sh
+curl -fsS https://images.example.org/ready
+curl -sS -o /dev/null -w '%{http_code}\n' -F file=@photo.jpg \
+  https://images.example.org/v1/images/thumbnail
+{ printf 'Authorization: Bearer '; head -n 1 secrets/api_keys; } | \
+  curl --fail-with-body -sS -H @- -F file=@photo.jpg \
+    https://images.example.org/v1/images/thumbnail -o thumbnail.png
+```
+
+The readiness check answers without a key. The upload without a key prints 401. The last request reads the key from standard input, which keeps it out of the command line, and writes a thumbnail. Give each client its key over a private channel. Clients send it in an `Authorization: Bearer` header.
+
+For background removal and portraits, fetch a model onto the data volume once. The running service picks it up without a restart. The portrait example above uses the larger `quality` model, fetched the same way.
+
+```sh
+sudo docker compose -f compose.https.yaml run --rm --no-deps pixmeld pixmeld model fetch fast
+```
+
+The [deployment guide](deploy/README.md) covers more keys, key rotation, required models, memory limits and upgrades.
 
 ## Recipes
 
