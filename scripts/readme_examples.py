@@ -49,8 +49,9 @@ def logo_on(color, background):
     }
 
 
-# result name: (input name, endpoint, multipart text fields); the README shows
-# the same requests
+# result name: (input, endpoint, multipart text fields), where input names
+# docs/images/examples/<input>-before.jpg or maps file fields to file names.
+# The README shows the same requests.
 EXAMPLES = {
     "product-after": ("product", "/v1/images/remove-background", {}),
     "portrait-after": (
@@ -63,6 +64,24 @@ EXAMPLES = {
                     "width": 800,
                     "height": 960,
                     "background": "#dce4ef",
+                    "headroom": 0.08,
+                    "fill_below_headroom": True,
+                    "shadow": True,
+                },
+            }
+        },
+    ),
+    "portrait-new-background": (
+        {"file": "portrait-before.jpg", "background": "portrait-background.jpg"},
+        "/v1/images/portrait",
+        {
+            "options": {
+                "cutout": {"method": "ai", "model": "quality"},
+                "layout": {
+                    "width": 800,
+                    "height": 960,
+                    "background_asset": "background",
+                    "background_blur": 6,
                     "headroom": 0.08,
                     "fill_below_headroom": True,
                     "shadow": True,
@@ -97,6 +116,17 @@ EXAMPLES = {
             }
         },
     ),
+    "autocontrast-after": (
+        "autocontrast",
+        "/v1/images/effect",
+        {"options": {"kind": "autocontrast"}},
+    ),
+    "denoise-after": ("denoise", "/v1/images/effect", {"options": {"kind": "denoise"}}),
+    "outline-after": (
+        "outline",
+        "/v1/images/enhance",
+        {"options": {"style": "outline"}},
+    ),
 }
 
 
@@ -121,11 +151,15 @@ def display(img):
 
 def main():
     with TestClient(app) as client:
-        for name, (source, endpoint, fields) in EXAMPLES.items():
-            source = DIR / f"{source}-before.jpg"
+        for name, (inputs, endpoint, fields) in EXAMPLES.items():
+            if isinstance(inputs, str):
+                inputs = {"file": f"{inputs}-before.jpg"}
             r = client.post(
                 endpoint,
-                files={"file": (source.name, source.read_bytes(), "image/jpeg")},
+                files={
+                    field: (f, (DIR / f).read_bytes(), "image/jpeg")
+                    for field, f in inputs.items()
+                },
                 data={k: json.dumps(v) for k, v in fields.items()},
             )
             r.raise_for_status()

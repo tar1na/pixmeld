@@ -32,16 +32,22 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
   -F file=@mug.jpg -o mug.png
 ```
 
-**Turn an office snapshot into a staff portrait.** The quality model cuts out the person, who is placed on a brand color with headroom and a soft shadow. Fetch that model once with `pixmeld model fetch quality`.
+**Turn an office snapshot into a staff portrait.** The quality model cuts out the person, who is placed on a brand color, or on a background photo uploaded with the request, here softened with a slight blur. Both get headroom above the head and a soft shadow. Fetch the quality model once with `pixmeld model fetch quality`.
 
-| Before | After |
-|:---:|:---:|
-| <img src="docs/images/examples/portrait-before.jpg" alt="A smiling woman in a navy blazer in a busy open-plan office" width="300"> | <img src="docs/images/examples/portrait-after.webp" alt="The same woman on a plain light blue background with a soft shadow" width="300"> |
+| Before | Uploaded background | On a brand color | On the new background |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/examples/portrait-before.jpg" alt="A smiling woman in a navy blazer in a busy open-plan office" width="200"> | <img src="docs/images/examples/portrait-background.jpg" alt="A sunny rooftop terrace with olive trees and a city skyline" width="200"> | <img src="docs/images/examples/portrait-after.webp" alt="The same woman on a plain light blue background with a soft shadow" width="200"> | <img src="docs/images/examples/portrait-new-background.webp" alt="The same woman standing in front of the blurred rooftop terrace" width="200"> |
 
 ```sh
+# On a brand color
 curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
   -F file=@headshot.jpg \
   -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait.png
+
+# On an uploaded background
+curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
+  -F file=@headshot.jpg -F background=@terrace.jpg \
+  -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background_asset":"background","background_blur":6,"headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait-terrace.png
 ```
 
 **Lift a logo off a paper scan, then recolor it.** The logo task keys out the paper, trims the empty margins and adds 24 transparent pixels around the logo. A scan's paper has some texture, so a wider keying tolerance than the default removes it cleanly. Give the logo task a color and follow it with a canvas to get a one-color version on a solid background.
@@ -79,6 +85,25 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
   -F file=@harbour.jpg \
   -F 'recipe={"version":1,"operations":[{"op":"adjust","lighten":0.06,"contrast":1.2,"saturation":1.25},{"op":"effect","kind":"local_contrast"},{"op":"effect","kind":"sharpen","radius":1}],"output":{"format":"jpeg","quality":90}}' \
   -o harbour-edited.jpg
+```
+
+**Fix or restyle a photo with one effect.** Autocontrast stretches each color channel to its full range, which takes the color cast and haze out of a faded print. Denoise is a median filter that removes isolated specks, as from dust on a scan or dead sensor pixels; specks were added to this photo for the example. The outline style smooths the photo, then traces its edges as a line drawing.
+
+| Effect | Before | After |
+|:---:|:---:|:---:|
+| Autocontrast | <img src="docs/images/examples/autocontrast-before.jpg" alt="A faded, yellowed photo of a lighthouse on a rocky coast" width="300"> | <img src="docs/images/examples/autocontrast-after.webp" alt="The same lighthouse with a blue sea and dark rocks restored" width="300"> |
+| Denoise | <img src="docs/images/examples/denoise-before.jpg" alt="A tabby cat on a windowsill, covered in black and white specks" width="300"> | <img src="docs/images/examples/denoise-after.webp" alt="The same cat with the specks removed" width="300"> |
+| Outline | <img src="docs/images/examples/outline-before.jpg" alt="A red bicycle with a wicker basket against a white wall" width="300"> | <img src="docs/images/examples/outline-after.webp" alt="The bicycle as glowing outlines on black" width="300"> |
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/effect \
+  -F file=@lighthouse.jpg -F 'options={"kind":"autocontrast"}' -o lighthouse.png
+
+curl --fail-with-body -sS http://localhost:8000/v1/images/effect \
+  -F file=@cat.jpg -F 'options={"kind":"denoise"}' -o cat.png
+
+curl --fail-with-body -sS http://localhost:8000/v1/images/enhance \
+  -F file=@bicycle.jpg -F 'options={"style":"outline"}' -o bicycle-outline.png
 ```
 
 ## How it works
@@ -129,7 +154,7 @@ A recipe applies operations in order, then encodes once. This example trims empt
 | Operation | Behavior |
 |---|---|
 | `resize`, `crop`, `rotate`, `flip` | Fit inside bounds, cover and center-crop, or stretch. Crop coordinates start at the top left of the current oriented image. Positive rotations are counterclockwise. |
-| `adjust`, `effect` | Change brightness, contrast, saturation, or opacity. Effects include grayscale, invert, blur, sharpen, autocontrast, median denoise, edge_outline, local_contrast, and edge_preserving_denoise. |
+| `adjust`, `effect` | Change brightness, contrast, saturation, or opacity. Effects include grayscale, invert, blur, sharpen, autocontrast, denoise (a median filter), edge_outline, local_contrast, and edge_preserving_denoise. |
 | `cutout`, `trim`, `tint` | Preserve existing alpha, key a solid background, or run U2-Net inference. Trim to visible pixels and recolor without filling transparent holes. |
 | `close_mask`, `pad` | Close small gaps in the alpha channel with a disk of radius 1–5 pixels, keeping soft edges. Add a transparent border of up to 256 pixels. |
 | `canvas` | Place the subject on a solid color or an uploaded background. Set position, scale, headroom, and shadow. Headroom is the fraction of canvas height above the subject. |
