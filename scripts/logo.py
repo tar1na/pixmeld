@@ -188,9 +188,6 @@ def wing_cells():
                 and not spans[row + 1][0] <= col <= spans[row + 1][1]
             )
             cells[(x0 + col * CELL, y0 + row * CELL)] = shade if edge or tip else light
-    # a couple of pixels coming loose below the tips
-    cells[(x0 + 4 * CELL, y0 + (len(spans) + 1) * CELL)] = BANDS[4][0]
-    cells[(x0 + 6 * CELL, y0 + (len(spans) + 2) * CELL)] = BANDS[3][0]
     return cells
 
 
