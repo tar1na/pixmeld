@@ -86,7 +86,7 @@ jobs:
           docker compose exec -T pixmeld pixmeld model fetch quality
           curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png -F 'recipe=<examples/quality-portrait.json' http://localhost:8000/v1/render -o /tmp/full.webp
           file /tmp/full.webp | grep -i webp
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Generate the API client and retrieve a durable result
