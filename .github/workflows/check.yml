@@ -1,6 +1,8 @@
 name: Release checks
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -17,35 +19,41 @@ jobs:
       matrix:
         python: ['3.11', '3.12']
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: '0.11.14'
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
       - run: uv run --no-sync pytest -q
       - run: uv build
+      - name: Audit locked dependencies for known vulnerabilities
+        if: matrix.python == '3.11'
+        run: |
+          uv export --locked --format requirements-txt --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 --disable-pip -r "$RUNNER_TEMP/requirements.txt"
   container:
     env:
-      PILOT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private }}
+      # Build once with attestations for a private pilot dispatch or a v* release tag.
+      ATTESTED: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private) || startsWith(github.ref, 'refs/tags/v') }}
       PIXMELD_REVISION: ${{ github.sha }}
     outputs:
       tested_digest: ${{ steps.tested.outputs.digest }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-      - if: env.PILOT == 'true'
-        uses: docker/setup-buildx-action@v3
-      - if: env.PILOT == 'true'
+      - if: env.ATTESTED == 'true'
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - if: env.ATTESTED == 'true'
         name: Build once with dependency and source attestations
         run: |
           command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
           docker buildx build --platform linux/amd64 --provenance=mode=max --sbom=true \
             --build-arg "PIXMELD_REVISION=$GITHUB_SHA" -t "pixmeld-tested:$GITHUB_SHA" \
             --output "type=oci,dest=$RUNNER_TEMP/pixmeld.oci.tar" .
-          docker run -d --name pixmeld-build-registry -p 127.0.0.1:5000:5000 registry:2
+          docker run -d --name pixmeld-build-registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
           for i in {1..20}; do curl -fsS http://localhost:5000/v2/ && break; sleep 1; done
           skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$RUNNER_TEMP/pixmeld.oci.tar" docker://localhost:5000/pixmeld:test
           digest="sha256:$(skopeo inspect --raw --tls-verify=false docker://localhost:5000/pixmeld:test | sha256sum | cut -d' ' -f1)"
@@ -53,10 +61,10 @@ jobs:
           docker pull "$ref"
           printf 'services:\n  pixmeld:\n    image: %s\n' "$ref" > compose.override.yaml
           docker compose up --no-build --wait --wait-timeout 180
-      - if: env.PILOT != 'true'
+      - if: env.ATTESTED != 'true'
         run: docker compose up --build --wait --wait-timeout 180
       - id: tested
-        if: env.PILOT == 'true'
+        if: env.ATTESTED == 'true'
         run: |
           ref=$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q pixmeld)")
           [[ "$ref" =~ ^localhost:5000/pixmeld@(sha256:[0-9a-f]{64})$ ]]
@@ -78,29 +86,30 @@ jobs:
           docker compose exec -T pixmeld pixmeld model fetch quality
           curl --fail-with-body -sS -F file=@/tmp/fixtures/portrait.png -F 'recipe=<examples/quality-portrait.json' http://localhost:8000/v1/render -o /tmp/full.webp
           file /tmp/full.webp | grep -i webp
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Generate the API client and retrieve a durable result
         working-directory: scripts/sdk-smoke
         run: npm ci && npm run generate && npm run check && npm test -- /tmp/fixtures/photo.jpg
-      - name: Rehearse RC2 backup, upgrade and rollback on isolated volumes
+      - name: Rehearse backup, upgrade from the 0.2.0rc4 pilot and rollback on isolated volumes
         run: |
           baseline_dir=$(mktemp -d)
-          git archive 91779dbbeff9ebcfb361703e02a9b068a4bed339 | tar -xf - -C "$baseline_dir"
-          docker build --quiet -t pixmeld-qa:rc2 "$baseline_dir"
+          git archive 3f02bcb3fb8811c850d5901de7a52cba5d963185 | tar -xf - -C "$baseline_dir"
+          docker build --quiet -t pixmeld-qa:baseline "$baseline_dir"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           candidate=$(docker compose images -q pixmeld)
           donor=$(docker compose ps -q pixmeld)
           curl -fsS http://localhost:8000/source | jq -e --arg sha "$GITHUB_SHA" '.source | endswith($sha + ".tar.gz")'
-          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:rc2 --candidate "$candidate" --model-source "$donor" --version 0.2.0rc4 > "$RUNNER_TEMP/rehearsal.json"
+          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:baseline --baseline-version 0.2.0rc4 --candidate "$candidate" --model-source "$donor" --version "$version" > "$RUNNER_TEMP/rehearsal.json"
           cat "$RUNNER_TEMP/rehearsal.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rehearsal-report
           path: ${{ runner.temp }}/rehearsal.json
           if-no-files-found: error
-      - if: env.PILOT == 'true'
-        uses: actions/upload-artifact@v4
+      - if: env.ATTESTED == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tested-oci
           path: ${{ runner.temp }}/pixmeld.oci.tar
@@ -116,11 +125,11 @@ jobs:
     needs: [tests, container]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: '0.11.14'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: rehearsal-report
           path: ${{ runner.temp }}/pixmeld-stage
@@ -149,7 +158,7 @@ jobs:
           PY
           sha256sum *.whl *.tar.gz RELEASE-NOTES.md rehearsal.json > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pixmeld-release-${{ github.sha }}
           path: ${{ runner.temp }}/pixmeld-stage/
@@ -164,8 +173,8 @@ jobs:
       packages: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: tested-oci
           path: ${{ runner.temp }}/oci
@@ -178,9 +187,59 @@ jobs:
           bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/pilot-kit"
       - name: Smoke-test both standalone deployments on a fresh runner
         run: bash scripts/pilot-verify.sh "$RUNNER_TEMP/pilot-kit"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pixmeld-deployment-kit-${{ github.sha }}
           path: ${{ runner.temp }}/pilot-kit/
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [container, stage]
+    permissions:
+      contents: write
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Require the tag to match the package version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          test "$GITHUB_REF_NAME" = "v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tested-oci
+          path: ${{ runner.temp }}/oci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pixmeld-release-${{ github.sha }}
+          path: ${{ runner.temp }}/stage
+      - name: Publish the test-verified digest under the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_DIGEST: ${{ needs.container.outputs.tested_digest }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/kit"
+      - name: Smoke-test both standalone deployments on a fresh runner
+        run: bash scripts/pilot-verify.sh "$RUNNER_TEMP/kit"
+      - name: Create a draft GitHub release with the staged and deployment files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          kit="pixmeld-deployment-kit-$VERSION.tar.gz"
+          tar -czf "$RUNNER_TEMP/$kit" -C "$RUNNER_TEMP" --transform "s|^kit|pixmeld-deployment-kit-$VERSION|" kit
+          cd "$RUNNER_TEMP/stage"
+          sha256sum -c SHA256SUMS
+          cp "$RUNNER_TEMP/$kit" .
+          sha256sum "$kit" >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "PixMeld $VERSION" --notes-file RELEASE-NOTES.md \
+            ./*.whl ./*.tar.gz RELEASE-NOTES.md rehearsal.json SHA256SUMS \
+            "$RUNNER_TEMP/kit/compose.yaml" "$RUNNER_TEMP/kit/compose.https.yaml" "$RUNNER_TEMP/kit/image.txt"

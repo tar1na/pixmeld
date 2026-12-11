@@ -17,19 +17,29 @@ The image lane handles ordinary operations, PDF previews and chroma cutouts. A r
 | PIXMELD_STORAGE_MIB | 4096 | Aggregate reservation for job artifacts, including room for pending outputs |
 | PIXMELD_REMOTE | 0 | Set to 1 to accept public HTTPS source and background URLs |
 | PIXMELD_API_KEYS | empty | Comma-separated bearer keys; empty enables local shared identity |
-| PIXMELD_SOURCE_URL | project repository | Exact corresponding source for the deployed version |
+| PIXMELD_API_KEYS_FILE | unset | File of comma- or newline-separated bearer keys; excludes PIXMELD_API_KEYS |
+| PIXMELD_REQUIRE_AUTH | 0 | Set to 1 to refuse to start without a bearer key |
+| PIXMELD_REQUIRED_MODELS | empty | Comma-separated profiles (fast, quality) that must be verified at startup |
+| PIXMELD_CORS_ORIGINS | empty | Comma-separated exact browser origins; empty disables cross-origin access |
+| PIXMELD_SOURCE_URL | archive of the stamped revision, else the repository | Exact corresponding source for the deployed version |
+| PIXMELD_REVISION | build argument | Git commit used for the default source archive link |
+| U2NET_HOME | PIXMELD_DATA/models | Directory holding the model files |
 
 Expose additional overrides through the Compose service's environment, or supply them to docker run. Storage limits and deadlines also apply to synchronous renders. Larger jobs can be retried after capacity is available. Bound request size and upload time at the reverse proxy for a shared deployment. Set explicit CPU and memory limits appropriate to the host. Scale workers only after measuring representative images and model memory.
 
 GET /health checks liveness. GET /ready verifies database access and worker initialization, and reports model provisioning separately. GET /metrics gives lane counts, oldest submission timestamps, worker RSS, and accumulated render outcomes and durations. Structured JSON logs record route duration, job elapsed time and per-operation timings. Watch queue age, failure codes, disk usage and total worker RSS under mixed traffic.
 
-For a host upgrade, stop the container, retain the volume, rebuild from the tested revision, start, and check readiness and an example render. Keep the prior image and volume backup for rollback.
+For a host upgrade, stop the container, retain the volume, switch to the next release's Compose file (or rebuild a checkout from the tested revision), start, and check readiness and an example render. Keep the prior image and volume backup for rollback.
 
 ## Multiple hosts
 
 This release supports one host. The extension points are job submission/claim/completion and artifact reads/writes. For a distributed deployment, implement PostgreSQL claims with expiring leases and attempt fencing, and replace local artifacts with immutable object keys on S3-compatible storage. Publish the result pointer only after upload completes. Preserve the HTTP job contract. Qualify multi-host operation by killing workers on two separate machines, racing retries, and checking ownership, result integrity, expiry, and orphan cleanup. SQLite WAL volumes require a local filesystem.
 
+## Browser clients
+
 Set PIXMELD_CORS_ORIGINS to a comma-separated list of exact browser origins (scheme, host and optional port). The default disables cross-origin access. Browser clients may use Authorization, Content-Type and Idempotency-Key. CORS does not grant API access.
+
+## Models
 
 Run `pixmeld model fetch fast` or `pixmeld model fetch quality` inside the container. The short form provisions fast. Readiness reports each profile under models; the existing model_provisioned flag reports fast. AI and adaptive recipes use the inference lane. A model worker caches one session and releases it before switching profiles. Provision both for mixed traffic, allow space for the larger cache, and account for the higher measured RSS in the [benchmark report](../bench/README.md).
 
@@ -40,8 +50,8 @@ Run `pixmeld model fetch fast` or `pixmeld model fetch quality` inside the conta
 For a clean, unmodified checkout, build with `PIXMELD_REVISION=$(git rev-parse HEAD) docker compose build`. The built image uses the pinned revision’s source archive by default. For local changes or a fork, set PIXMELD_SOURCE_URL to the corresponding source. Optional remote downloads run in a disposable process and have one 15-second deadline per asset. See the [release notes and rollback procedure](release-notes.md).
 
 
-## Private pilot
+## Standalone deployments and releases
 
 Use the [standalone kit](../deploy/README.md) for installs without a checkout. PIXMELD_API_KEYS_FILE reads comma- or newline-separated bearer keys at startup. An unreadable or empty file fails closed; using both inline keys and a key file is an error. PIXMELD_REQUIRE_AUTH=1 makes authentication mandatory. Set PIXMELD_REQUIRED_MODELS to a comma-separated list for deployments which must start with verified weights. Run `pixmeld preflight --require-auth --require-model fast` in the serving container as its normal UID to check that configuration.
 
-Maintainers can dispatch Release checks with publish_pilot=true on private main. The pipeline builds the OCI archive once with BuildKit SBOM and provenance, tests its image including rollback, stages the release, then publishes the same index with digests preserved. A separate runner pulls the digest, matches the registry index digest to the pinned reference actually used by the tested container, exercises both deployment configurations and retains the kit. The private package needs read grants for pilot users. For later promotion, copy the existing manifest and attestations with `skopeo copy --all --preserve-digests docker://REGISTRY/IMAGE@sha256:DIGEST docker://REGISTRY/IMAGE:RELEASE` and compare the raw index SHA-256. A changed image requires a fresh build and checks.
+A `v*` tag push runs the release pipeline described in the [release notes](release-notes.md). It builds the OCI archive once with BuildKit SBOM and provenance, tests that image including the upgrade rehearsal, publishes the same index with digests preserved, pulls it back on a separate runner, exercises both deployment configurations and creates a draft GitHub release. While the repository is private, maintainers can instead dispatch Release checks with publish_pilot=true on main to publish a private pilot under `sha-<commit>`. To copy an existing image to another tag, use `skopeo copy --all --preserve-digests docker://REGISTRY/IMAGE@sha256:DIGEST docker://REGISTRY/IMAGE:TAG` and compare the raw index SHA-256. A changed image requires a fresh build and checks.

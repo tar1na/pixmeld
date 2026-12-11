@@ -1,6 +1,6 @@
-# Original API capability map
+# Migrating from the original service
 
-Reference source: image-processing at 0ab20d3. PixMeld comparison release: 8c37ae1. All examples below are operations inside the same v1 recipe. Submit them to /v1/render or /v1/jobs. Single tasks also have [named endpoints](image-endpoints.md). Upload and URL variants use the same executor. JSON URLs require the remote-fetch setting; multipart uploads work offline.
+PixMeld is a clean-history rebuild of an earlier, unpublished image-processing service. This map shows how each original operation is expressed in PixMeld, for callers moving from that service. Reference source: image-processing at 0ab20d3. PixMeld comparison release: 8c37ae1. All examples below are operations inside the same v1 recipe. Submit them to /v1/render or /v1/jobs. Single tasks also have [named endpoints](image-endpoints.md). Upload and URL variants use the same executor. JSON URLs require the remote-fetch setting; multipart uploads work offline.
 
 | Original operation or control | PixMeld expression | Acceptance reference |
 |---|---|---|

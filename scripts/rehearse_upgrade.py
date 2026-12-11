@@ -1,4 +1,4 @@
-"""Offline RC2 -> candidate -> restored RC2 rehearsal using disposable Docker volumes."""
+"""Offline baseline -> candidate -> restored baseline rehearsal on disposable Docker volumes."""
 
 import argparse
 import hashlib
@@ -162,7 +162,7 @@ class Rehearsal:
         live = self.volume("live")
         backup = self.volume("backup")
         restored = self.volume("restored")
-        self.start(self.args.baseline, live, "rc2")
+        self.start(self.args.baseline, live, "baseline")
         docker(
             "run",
             "--rm",
@@ -182,7 +182,7 @@ class Rehearsal:
         assert all(self.json("/ready")["models"].values())
         done = self.submit("first", {})
         expected = self.result(done)
-        # Freeze the idle image worker so RC2 acknowledges the second job before shutdown.
+        # Freeze the idle image worker so the baseline acknowledges the second job before shutdown.
         pid = next(
             w["pid"] for w in self.json("/metrics")["workers"] if w["lane"] == "image"
         )
@@ -212,7 +212,9 @@ class Rehearsal:
 
         self.copy(backup, restored)
         self.start(self.args.baseline, restored, "rollback")
-        assert self.json("/openapi.json")["info"]["version"] == "0.2.0rc2"
+        assert (
+            self.json("/openapi.json")["info"]["version"] == self.args.baseline_version
+        )
         assert all(self.json("/ready")["models"].values())
         assert self.check_jobs(done, pending, expected) == new_hash
         try:
@@ -224,7 +226,7 @@ class Rehearsal:
         print(
             json.dumps(
                 {
-                    "baseline": "0.2.0rc2",
+                    "baseline": self.args.baseline_version,
                     "candidate": self.args.version,
                     "completed_result_sha256": expected,
                     "queued_result_sha256": new_hash,
@@ -245,7 +247,13 @@ class Rehearsal:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    for name in ("baseline", "candidate", "model-source", "version"):
+    for name in (
+        "baseline",
+        "baseline-version",
+        "candidate",
+        "model-source",
+        "version",
+    ):
         p.add_argument("--" + name, required=True)
     rehearsal = Rehearsal(p.parse_args())
     try:

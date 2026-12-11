@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Executed on a fresh Linux runner after pulling the private registry digest.
+# Executed on a fresh Linux runner after pulling the published registry digest.
 set -euo pipefail
 kit=$1
 cd "$kit"

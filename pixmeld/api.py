@@ -5,6 +5,7 @@ import os
 import secrets
 import time
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 import urllib3
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -41,7 +42,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="PixMeld",
-    version="0.2.0rc4",
+    version=version("pixmeld"),
     license_info={"name": "GNU AGPLv3", "identifier": "AGPL-3.0-only"},
     lifespan=lifespan,
 )

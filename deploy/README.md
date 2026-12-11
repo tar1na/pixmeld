@@ -1,18 +1,12 @@
-# Deploy the PixMeld private pilot
+# Deploy PixMeld without a checkout
 
-Supported target: one Linux x86-64 Docker host with the Compose plugin 2.23.1 or later. This kit contains two standalone Compose files with the tested PixMeld image digest already filled in. Pick one install. Keep its file and volume names for upgrades.
+Supported target: one Linux x86-64 Docker host with the Compose plugin 2.23.1 or later. Each [release](https://github.com/tar1na/pixmeld/releases/latest) includes two standalone Compose files with the tested PixMeld image digest already filled in. Pick one install. Keep its file and volume names for upgrades.
 
-The current verified files are [local Compose](pilot/compose.yaml), [shared HTTPS Compose](pilot/compose.https.yaml), and [the image reference](pilot/image.txt). Download the chosen file into an empty directory using its original filename. The [full pilot kit](https://github.com/tar1na/pixmeld/actions/runs/48589438668/artifacts/16425343891) also contains the build record, inventory, SBOM, provenance and checksums. The OCI attestations stay attached to the registry digest.
+Download the chosen file from the release assets into an empty directory using its original filename. The release also attaches image.txt and pixmeld-deployment-kit-VERSION.tar.gz, which contains both Compose files, the build record, dependency inventory, SBOM, provenance and checksums. The OCI attestations stay attached to the registry digest. The image is public, so no registry login is needed. The files for the 0.2.0rc4 pilot remain in [pilot/](pilot/) for upgrade and rollback reference.
 
-Ask the package owner for read access to ghcr.io/tar1na/pixmeld and access to the matching private source. Log in using your GitHub username and a personal access token (classic) with read:packages. Use the token at the password prompt.
+## Local install
 
-```sh
-docker login ghcr.io -u YOUR_GITHUB_USER
-```
-
-## Local pilot
-
-Get **compose.yaml** from the pilot artifact. In its directory:
+Get **compose.yaml** from the release. In its directory:
 
 ```sh
 docker compose pull
@@ -47,7 +41,9 @@ Replace images.example.org with your hostname. Configure clients with the secret
     https://images.example.org/v1/images/thumbnail -o thumbnail.png
 ```
 
-Plain HTTP redirects to HTTPS. Only Caddy publishes ports; the backend shares a private Compose network with the proxy. The health and source endpoints are public; processing, results and metrics require a key. Configure one high-entropy key per caller, one per line. Recreate the application service after rotating the mounted secret. Keys identify job owners, so retrieve outstanding results before retiring their key. Keep secrets outside source control. Preserve the caddy-data volume for TLS certificates.
+Plain HTTP redirects to HTTPS. Only Caddy publishes ports; the backend shares a private Compose network with the proxy. /health, /ready, /source, /docs, /openapi.json and /v1/recipe-schema are public, and /ready reports which model files are installed. Processing, results and metrics require a key. Configure one high-entropy key per caller, one per line. Recreate the application service after rotating the mounted secret. Keys identify job owners, so retrieve outstanding results before retiring their key. Keep secrets outside source control. To keep the key file elsewhere, set `PIXMELD_KEYS_PATH` in .env. Preserve the caddy-data volume for TLS certificates.
+
+Both files limit the PixMeld container to 3 GiB of memory. The measured peak with the quality model was 1.7 GiB. Set `PIXMELD_MEMORY_LIMIT` (for example `4g`) in .env before adding workers or raising the image limits.
 
 ## Models and upgrades
 
@@ -64,11 +60,11 @@ Before upgrading, stop the application and back up the entire PixMeld data volum
 
 ## Verify the build
 
-The kit's image.txt is the immutable registry reference. dependency-inventory.json lists the actual Python distributions. sbom.json and provenance.json are extracted from BuildKit attestations bundled with that image's OCI index. Verify kit files with `sha256sum -c SHA256SUMS`. For independent inspection after registry login:
+The kit's image.txt is the immutable registry reference. dependency-inventory.json lists the actual Python distributions. sbom.json and provenance.json are extracted from BuildKit attestations bundled with that image's OCI index. Verify kit files with `sha256sum -c SHA256SUMS`. For independent inspection:
 
 ```sh
 docker buildx imagetools inspect "$(cat image.txt)" --format '{{json .Provenance}}'
 docker buildx imagetools inspect "$(cat image.txt)" --format '{{json .SBOM}}'
 ```
 
-An authorized publisher can later assign a release tag by copying this index with all its manifests and verifying that the new tag resolves to the same digest. Keep Linux arm64 outside the supported platform list until it passes the same tests.
+The release tag (for example ghcr.io/tar1na/pixmeld:0.2.0) points to the same index as image.txt. Linux arm64 is not a supported platform.

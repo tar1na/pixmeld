@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Called only by the manual private-main workflow after release checks pass.
+# Called by the manual private-main pilot workflow, or by a v* tag release, after
+# release checks pass. Set RELEASE_VERSION for a release; leave it unset for a pilot.
 set -euo pipefail
 archive=$1
 kit=$2
@@ -7,7 +8,10 @@ mkdir -p "$kit"
 repo=${GITHUB_REPOSITORY,,}
 image=ghcr.io/$repo
 tag=$image:sha-$GITHUB_SHA
-test "$(gh api "repos/$repo" --jq .visibility)" = private
+release=${RELEASE_VERSION:-}
+if [ -z "$release" ]; then
+  test "$(gh api "repos/$repo" --jq .visibility)" = private
+fi
 # New GHCR packages are private by default. Refuse an existing non-private target.
 check_visibility() {
   local required=$1
@@ -21,16 +25,22 @@ check_visibility() {
     *) echo "Unexpected package visibility response: $code" >&2; return 1;;
   esac
 }
-check_visibility optional
+[ -n "$release" ] || check_visibility optional
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 digest="sha256:$(skopeo inspect --raw "oci-archive:$archive" | sha256sum | cut -d' ' -f1)"
 test "$digest" = "$TESTED_DIGEST"
 skopeo copy --authfile "$HOME/.docker/config.json" --all --preserve-digests "oci-archive:$archive" "docker://$tag"
-for attempt in {1..10}; do
-  if check_visibility required; then break; fi
-  sleep 2
-done
-check_visibility required
+if [ -n "$release" ]; then
+  # Same index, second tag: digests and attestations are preserved byte for byte.
+  skopeo copy --authfile "$HOME/.docker/config.json" --all --preserve-digests "docker://$tag" "docker://$image:$release"
+  test "sha256:$(skopeo inspect --authfile "$HOME/.docker/config.json" --raw "docker://$image:$release" | sha256sum | cut -d' ' -f1)" = "$digest"
+else
+  for attempt in {1..10}; do
+    if check_visibility required; then break; fi
+    sleep 2
+  done
+  check_visibility required
+fi
 actual="sha256:$(skopeo inspect --authfile "$HOME/.docker/config.json" --raw "docker://$tag" | sha256sum | cut -d' ' -f1)"
 test "$digest" = "$actual"
 ref="$image@$digest"

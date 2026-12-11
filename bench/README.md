@@ -2,6 +2,8 @@
 
 Measured on an Intel Core i9-9880H Mac with 32 GiB RAM, macOS 15, Python 3.11.15 and local SSD. Both servers used the same generated input bytes, cached u2netp model and one thread per native compute library. The old service ran one Uvicorn process. PixMeld ran one API supervisor and one worker per lane. No container CPU or memory quota was applied. These measurements describe this host and these recipes.
 
+The supported deployment target is Linux x86-64 in the release container, which these numbers do not cover. Repeat the benchmark on your own host before sizing a deployment.
+
 | Warm operation | Baseline p50 / p95 | PixMeld p50 / p95 |
 |---|---:|---:|
 | JPEG thumbnail, 2400 × 1600 → fit inside 320 × 320 | 129 / 171 ms | 122 / 149 ms |

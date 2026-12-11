@@ -4,6 +4,8 @@ services:
     image: '@PIXMELD_IMAGE@'
     platform: linux/amd64
     init: true
+    # Peak measured RSS with the quality model was 1.7 GiB; raise this for more workers.
+    mem_limit: ${PIXMELD_MEMORY_LIMIT:-3g}
     restart: unless-stopped
     secrets: [pixmeld_keys]
     volumes: ['pixmeld-data:/data']

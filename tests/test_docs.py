@@ -1,0 +1,40 @@
+"""Keep published recipes, endpoint examples and JSON snippets in step with the schema."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from pixmeld.endpoints import TASKS
+from pixmeld.recipe import Recipe
+
+ROOT = Path(__file__).resolve().parents[1]
+TASK_MAP = {task.slug: task for task in TASKS}
+ENDPOINT_DOC = (ROOT / "docs/image-endpoints.md").read_text()
+ROWS = re.findall(r"^\| ([a-z-]+) \| `(\{.*?\})` \|", ENDPOINT_DOC, re.M)
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("*.json")), ids=str)
+def test_example_recipes_validate(path):
+    Recipe.model_validate_json(path.read_text())
+
+
+def test_every_named_endpoint_is_documented():
+    assert sorted(slug for slug, _ in ROWS) == sorted(TASK_MAP)
+
+
+@pytest.mark.parametrize("slug,options", ROWS)
+def test_endpoint_option_examples_validate(slug, options):
+    TASK_MAP[slug].options.model_validate_json(options)
+
+
+@pytest.mark.parametrize("doc", ["README.md", "docs/image-endpoints.md"])
+def test_json_snippets_validate(doc):
+    blocks = re.findall(r"```json\n(.*?)```", (ROOT / doc).read_text(), re.S)
+    assert blocks
+    for block in map(json.loads, blocks):
+        if "source" in block:
+            TASK_MAP["remove-background"].remote.model_validate(block)
+        else:
+            Recipe.model_validate(block)
