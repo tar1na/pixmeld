@@ -1,6 +1,13 @@
-# PixMeld 0.2.0
+# PixMeld 0.2.1
 
-This first public release targets a single Linux x86-64 CPU host running Docker Compose. It includes the 14 named image endpoints, composable recipes, durable jobs and the optional fast and full U²-Net models introduced in the 0.2 series.
+A maintenance release of 0.2.0, the first public release. It targets a single Linux x86-64 CPU host running Docker Compose. The service code, HTTP API and on-disk data are unchanged from 0.2.0.
+
+## Changes in 0.2.1
+
+- The image uses numpy 2.4.6 (0.2.0 shipped 2.2.6). The package now accepts numpy below 2.5.
+- A complete [HTTP API reference](https://github.com/tar1na/pixmeld/blob/main/docs/api.md), generated from the OpenAPI schema, and the schema itself as [openapi.json](https://github.com/tar1na/pixmeld/blob/main/docs/openapi.json).
+- The [README](https://github.com/tar1na/pixmeld#readme) has a new logo, before-and-after examples for each kind of task with the requests that made them, and step-by-step setup on an Ubuntu server with API keys.
+- The docs state that PNG output keeps an alpha channel even for opaque inputs.
 
 ## Changes in the 0.2 series
 
@@ -14,13 +21,13 @@ This first public release targets a single Linux x86-64 CPU host running Docker 
 
 ## Upgrade and rollback
 
-0.2.0 uses the same on-disk schema as 0.2.0rc2 through 0.2.0rc4.
+0.2.1 uses the same on-disk schema as 0.2.0 and the 0.2.0rc2 through 0.2.0rc4 candidates.
 
 1. Drain callers, stop PixMeld and back up the **whole data volume**, including the SQLite database, artifacts and models. Keep the prior Compose file and its configuration. Pilot installs keep their rc4 files in [deploy/pilot](https://github.com/tar1na/pixmeld/tree/main/deploy/pilot).
 2. Replace the Compose file with the release file of the same name, so the project and volume names stay the same. Start it against the volume. Check /ready and model_files, download a known result, retry its idempotency key, let queued jobs finish and run a portrait. Use the same API keys across the upgrade.
-3. For rollback, stop 0.2.0 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.0 volume. Retain that volume for recovery.
+3. For rollback, stop 0.2.1 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.1 volume. Retain that volume for recovery.
 
-The release check builds the 0.2.0rc4 pilot revision and the candidate, freezes an rc4 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores rc4 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
+The release check builds the 0.2.0 release revision and the candidate, freezes a 0.2.0 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores 0.2.0 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
 
 ## Release files and verification
 
@@ -28,4 +35,4 @@ Each release attaches the tested wheel, source distribution, exact Git source ar
 
 ## Publishing a release (maintainers)
 
-Update the version in pyproject.toml, run `uv lock`, and update these notes. After CI passes on main, push the tag `v` + version on that commit. The tag run rebuilds and tests the image, rehearses the upgrade, publishes the tested digest under the version tag and `sha-<commit>`, smoke-tests both deployment files from the registry, and creates a **draft** release with the files attached. Review the draft and publish it. A changed image requires a new tag and a fresh run.
+Update the version in pyproject.toml, run `uv lock`, regenerate the API reference with `python scripts/api_docs.py`, and update these notes. After CI passes on main, push the tag `v` + version on that commit. The tag run rebuilds and tests the image, rehearses the upgrade, publishes the tested digest under the version tag and `sha-<commit>`, smoke-tests both deployment files from the registry, and creates a **draft** release with the files attached. Review the draft and publish it. A changed image requires a new tag and a fresh run.

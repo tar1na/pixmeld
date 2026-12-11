@@ -1,6 +1,6 @@
 # HTTP API reference
 
-This reference is generated from the OpenAPI schema of PixMeld 0.2.0 by `scripts/api_docs.py`. The same schema is in [openapi.json](openapi.json): import it into an API client such as Postman or Insomnia, or generate a typed client from it. A running server also serves it at `/openapi.json`, with interactive docs at `/docs`.
+This reference is generated from the OpenAPI schema of PixMeld 0.2.1 by `scripts/api_docs.py`. The same schema is in [openapi.json](openapi.json): import it into an API client such as Postman or Insomnia, or generate a typed client from it. A running server also serves it at `/openapi.json`, with interactive docs at `/docs`.
 
 Examples in this reference use `http://localhost:8000`, the address of the local Compose install.
 
