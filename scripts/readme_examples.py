@@ -3,7 +3,7 @@
 python scripts/readme_examples.py
 
 Reads the inputs in docs/images/examples/*-before.jpg, posts each one to its
-endpoint in-process, and writes the matching *-after.webp. Transparent
+endpoint in-process, and writes the results next to them as WebP. Transparent
 results are shown over a checkerboard so the cut-out edges are visible.
 """
 
@@ -26,10 +26,35 @@ from pixmeld.api import app  # noqa: E402
 DIR = ROOT / "docs/images/examples"
 WIDTH = 480  # display width of each half in the README
 
-# name: (endpoint, multipart text fields); the README shows the same requests
+# A scan's paper is not one flat color: a wider tolerance keys out its texture too
+PAPER = {"tolerance": 110}
+
+
+def logo_on(color, background):
+    """A recipe that recolors the logo and centers it on a solid square."""
+    return {
+        "recipe": {
+            "version": 1,
+            "operations": [
+                {"op": "logo.v1", "color": color, "cutout": PAPER},
+                {
+                    "op": "canvas",
+                    "width": 800,
+                    "height": 800,
+                    "margin": 120,
+                    "background": background,
+                },
+            ],
+        }
+    }
+
+
+# result name: (input name, endpoint, multipart text fields); the README shows
+# the same requests
 EXAMPLES = {
-    "product": ("/v1/images/remove-background", {}),
-    "portrait": (
+    "product-after": ("product", "/v1/images/remove-background", {}),
+    "portrait-after": (
+        "portrait",
         "/v1/images/portrait",
         {
             "options": {
@@ -45,8 +70,15 @@ EXAMPLES = {
             }
         },
     ),
-    "logo": ("/v1/images/logo", {"options": {"padding": 24}}),
-    "photo": (
+    "logo-after": (
+        "logo",
+        "/v1/images/logo",
+        {"options": {"cutout": PAPER, "padding": 24}},
+    ),
+    "logo-black-on-white": ("logo", "/v1/render", logo_on("#000000", "#ffffff")),
+    "logo-white-on-black": ("logo", "/v1/render", logo_on("#ffffff", "#000000")),
+    "photo-after": (
+        "photo",
         "/v1/render",
         {
             "recipe": {
@@ -89,8 +121,8 @@ def display(img):
 
 def main():
     with TestClient(app) as client:
-        for name, (endpoint, fields) in EXAMPLES.items():
-            source = DIR / f"{name}-before.jpg"
+        for name, (source, endpoint, fields) in EXAMPLES.items():
+            source = DIR / f"{source}-before.jpg"
             r = client.post(
                 endpoint,
                 files={"file": (source.name, source.read_bytes(), "image/jpeg")},
@@ -98,7 +130,7 @@ def main():
             )
             r.raise_for_status()
             result = Image.open(io.BytesIO(r.content))
-            display(result).save(DIR / f"{name}-after.webp", quality=82, method=6)
+            display(result).save(DIR / f"{name}.webp", quality=82, method=6)
             print(name, endpoint, result.size, result.mode)
 
 

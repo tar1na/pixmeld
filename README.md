@@ -44,15 +44,28 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
   -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait.png
 ```
 
-**Lift a logo off a paper scan.** The logo task keys out the paper color, trims the empty margins and adds 24 transparent pixels around the logo.
+**Lift a logo off a paper scan, then recolor it.** The logo task keys out the paper, trims the empty margins and adds 24 transparent pixels around the logo. A scan's paper has some texture, so a wider keying tolerance than the default removes it cleanly. Give the logo task a color and follow it with a canvas to get a one-color version on a solid background.
 
-| Before | After |
-|:---:|:---:|
-| <img src="docs/images/examples/logo-before.jpg" alt="A teal bakery logo printed on off-white paper with wide margins" width="300"> | <img src="docs/images/examples/logo-after.webp" alt="The logo alone on a transparent background" width="300"> |
+| Before | Transparent | Black on white | White on black |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/examples/logo-before.jpg" alt="A teal bakery logo printed on off-white paper with wide margins" width="200"> | <img src="docs/images/examples/logo-after.webp" alt="The teal logo alone on a transparent background" width="200"> | <img src="docs/images/examples/logo-black-on-white.webp" alt="The logo in black, centered on a white square" width="200"> | <img src="docs/images/examples/logo-white-on-black.webp" alt="The logo in white, centered on a black square" width="200"> |
 
 ```sh
+# Transparent
 curl --fail-with-body -sS http://localhost:8000/v1/images/logo \
-  -F file=@logo-scan.jpg -F 'options={"padding":24}' -o logo.png
+  -F file=@logo-scan.jpg -F 'options={"cutout":{"tolerance":110},"padding":24}' -o logo.png
+
+# Black on white
+curl --fail-with-body -sS http://localhost:8000/v1/render \
+  -F file=@logo-scan.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"logo.v1","color":"#000000","cutout":{"tolerance":110}},{"op":"canvas","width":800,"height":800,"margin":120,"background":"#ffffff"}]}' \
+  -o logo-black-on-white.png
+
+# White on black
+curl --fail-with-body -sS http://localhost:8000/v1/render \
+  -F file=@logo-scan.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"logo.v1","color":"#ffffff","cutout":{"tolerance":110}},{"op":"canvas","width":800,"height":800,"margin":120,"background":"#000000"}]}' \
+  -o logo-white-on-black.png
 ```
 
 **Brighten a dull phone photo.** A three-step recipe lifts the exposure, adds contrast and color, brings out local contrast and sharpens a little.

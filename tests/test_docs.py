@@ -55,16 +55,17 @@ def test_api_reference_is_current():
 
 @pytest.mark.parametrize("doc", ["README.md", "docs/image-endpoints.md", "docs/api.md"])
 def test_curl_examples_send_valid_json(doc):
-    text = (ROOT / doc).read_text()
-    requests = re.findall(
-        r"localhost:8000(/v1/\S+)((?:[^`]*?-F '(?:options|recipe)=[^']*')*)", text
-    )
-    for endpoint, fields in requests:
-        for field, value in re.findall(r"-F '(options|recipe)=([^'<][^']*)'", fields):
-            # values starting with < are curl file references, checked as examples above
+    blocks = re.findall(r"```sh\n(.*?)```", (ROOT / doc).read_text(), re.S)
+    commands = [c for block in blocks for c in block.split("curl ")[1:]]
+    checked = 0
+    for command in commands:
+        endpoint = re.search(r"localhost:8000(/v1/\S+)", command)
+        # values starting with < are curl file references, checked as examples above
+        for field, value in re.findall(r"-F '(options|recipe)=([^'<][^']*)'", command):
             if field == "recipe":
                 Recipe.model_validate_json(value)
             else:
-                TASK_MAP[
-                    endpoint.removeprefix("/v1/images/")
-                ].options.model_validate_json(value)
+                slug = endpoint.group(1).removeprefix("/v1/images/")
+                TASK_MAP[slug].options.model_validate_json(value)
+            checked += 1
+    assert checked or doc != "README.md"
