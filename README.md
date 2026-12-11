@@ -38,7 +38,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
   -F file=@samples/photo.jpg -F 'recipe=<examples/thumbnail.json' -o thumbnail.jpg
 ```
 
-The [HTTP API reference](docs/api.md) documents every endpoint, field and error, and a running server serves interactive docs at http://localhost:8000/docs. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
+The [HTTP API reference](docs/api.md) documents every endpoint, field and error, and a running server also serves interactive docs at `/docs`. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
 
 ```sh
 curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
