@@ -238,8 +238,6 @@ def build(tile=False):
     for ex in (432, 592):
         face.append(circle(ex, 452, 122, DISC))
         face.append(circle(ex, 458, 100, DISC_IN))
-    brow = [(300, 352), (500, 410), (512, 446), (480, 398), (318, 380)]
-    face += [poly(brow, DARK), poly(mirror(brow), DARK)]
     face += iris(432, 462, 74, 24, 14) + iris(592, 462, 74, 24, 46)
     beak = (
         catmull([(494, 494), (512, 486), (530, 494)])
