@@ -203,36 +203,28 @@ GLYPHS = {
     "l": ["##.", "##.", "##.", "##.", "##.", "##.", ".##"],
     "d": ["....##", "....##", ".#####", "##..##", "##..##", "##..##", ".#####"],
 }
-# one colour per letter row, top to bottom, from the wing bands
-NAME_ROWS = [
-    BANDS[0][0],
-    BANDS[0][0],
-    BANDS[2][0],
-    BANDS[2][0],
-    BANDS[3][0],
-    BANDS[3][0],
-    BANDS[4][0],
-]
 
 
 def name_cells(text, x, y, cell):
-    """Pixel letters with a dark drop shadow; returns (rects, right edge)."""
+    """Cream pixel letters with a dark outline and drop shadow, so they read on light
+    and dark backgrounds; returns (rects, right edge)."""
     shadow, letters = [], []
-    off = cell / 4
+    off, line_w = cell / 4, cell / 6
     for ch in text:
         glyph = GLYPHS[ch]
         for r, line in enumerate(glyph):
             for c, bit in enumerate(line):
                 if bit == "#":
                     px, py = x + c * cell, y + r * cell
-                    shadow.append(
-                        f'<rect x="{px + off:g}" y="{py + off:g}" width="{cell}" height="{cell}" fill="{DARK}"/>'
-                    )
+                    for dx, dy in ((-line_w, -line_w), (off - line_w, off - line_w)):
+                        shadow.append(
+                            f'<rect x="{px + dx:g}" y="{py + dy:g}" width="{cell + 2 * line_w:g}" height="{cell + 2 * line_w:g}" fill="{DARK}"/>'
+                        )
                     letters.append(
-                        f'<rect x="{px:g}" y="{py:g}" width="{cell}" height="{cell}" fill="{NAME_ROWS[r]}"/>'
+                        f'<rect x="{px:g}" y="{py:g}" width="{cell}" height="{cell}" fill="{DISC}"/>'
                     )
         x += (len(glyph[0]) + 1) * cell
-    return shadow + letters, x - cell + off
+    return shadow + letters, x - cell + off + line_w
 
 
 def build(tile=False, name=False):
