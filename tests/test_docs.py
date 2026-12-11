@@ -51,3 +51,20 @@ def test_api_reference_is_current():
         assert path.read_text() == text, (
             f"run python scripts/api_docs.py to update {path.name}"
         )
+
+
+@pytest.mark.parametrize("doc", ["README.md", "docs/image-endpoints.md", "docs/api.md"])
+def test_curl_examples_send_valid_json(doc):
+    text = (ROOT / doc).read_text()
+    requests = re.findall(
+        r"localhost:8000(/v1/\S+)((?:[^`]*?-F '(?:options|recipe)=[^']*')*)", text
+    )
+    for endpoint, fields in requests:
+        for field, value in re.findall(r"-F '(options|recipe)=([^'<][^']*)'", fields):
+            # values starting with < are curl file references, checked as examples above
+            if field == "recipe":
+                Recipe.model_validate_json(value)
+            else:
+                TASK_MAP[
+                    endpoint.removeprefix("/v1/images/")
+                ].options.model_validate_json(value)

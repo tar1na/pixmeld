@@ -17,6 +17,57 @@ It is meant for websites and apps that do the same image work again and again, s
 
 PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF, and writes PNG, JPEG, WebP or GIF.
 
+## Examples
+
+Each pair shows an input and what PixMeld returned for the request under it. The inputs were made with an image-generation model, and the person is not real. [scripts/readme_examples.py](scripts/readme_examples.py) sends the same requests to regenerate the outputs. Transparent areas show as a checkerboard.
+
+**Cut a product out of a kitchen photo.** Remove-background with its defaults: the fast model finds the mug, then the result is cropped to it.
+
+| Before | After |
+|:---:|:---:|
+| <img src="docs/images/examples/product-before.jpg" alt="A green mug with a wooden handle on a cluttered kitchen counter" width="300"> | <img src="docs/images/examples/product-after.webp" alt="The mug alone on a transparent background" width="300"> |
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
+  -F file=@mug.jpg -o mug.png
+```
+
+**Turn an office snapshot into a staff portrait.** The quality model cuts out the person, who is placed on a brand color with headroom and a soft shadow. Fetch that model once with `pixmeld model fetch quality`.
+
+| Before | After |
+|:---:|:---:|
+| <img src="docs/images/examples/portrait-before.jpg" alt="A smiling woman in a navy blazer in a busy open-plan office" width="300"> | <img src="docs/images/examples/portrait-after.webp" alt="The same woman on a plain light blue background with a soft shadow" width="300"> |
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
+  -F file=@headshot.jpg \
+  -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait.png
+```
+
+**Lift a logo off a paper scan.** The logo task keys out the paper color, trims the empty margins and adds 24 transparent pixels around the logo.
+
+| Before | After |
+|:---:|:---:|
+| <img src="docs/images/examples/logo-before.jpg" alt="A teal bakery logo printed on off-white paper with wide margins" width="300"> | <img src="docs/images/examples/logo-after.webp" alt="The logo alone on a transparent background" width="300"> |
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/logo \
+  -F file=@logo-scan.jpg -F 'options={"padding":24}' -o logo.png
+```
+
+**Brighten a dull phone photo.** A three-step recipe lifts the exposure, adds contrast and color, brings out local contrast and sharpens a little.
+
+| Before | After |
+|:---:|:---:|
+| <img src="docs/images/examples/photo-before.jpg" alt="A hazy, dim photo of a harbour town at dusk" width="380"> | <img src="docs/images/examples/photo-after.webp" alt="The same harbour, brighter and more colorful" width="380"> |
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/render \
+  -F file=@harbour.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"adjust","lighten":0.06,"contrast":1.2,"saturation":1.25},{"op":"effect","kind":"local_contrast"},{"op":"effect","kind":"sharpen","radius":1}],"output":{"format":"jpeg","quality":90}}' \
+  -o harbour-edited.jpg
+```
+
 ## How it works
 
 There are two ways to ask for an image:
