@@ -1,68 +1,58 @@
 {
   "requests": [
     {
-      "image": "speaker-lobby",
-      "recipe": "speaker-card",
-      "seconds": 3.102
-    },
-    {
-      "image": "speaker-outdoor",
-      "recipe": "speaker-card",
-      "seconds": 1.972
-    },
-    {
       "image": "speaker-stage",
       "recipe": "speaker-card",
-      "seconds": 1.797
+      "seconds": 3.117
     },
     {
       "image": "speaker-studio",
       "recipe": "speaker-card",
-      "seconds": 1.767
+      "seconds": 1.848
     },
     {
       "image": "logo-email",
       "recipe": "sponsor-light",
-      "seconds": 0.122
+      "seconds": 0.12
     },
     {
       "image": "logo-email",
       "recipe": "sponsor-dark",
-      "seconds": 0.098
+      "seconds": 0.091
     },
     {
       "image": "logo-flyer",
       "recipe": "sponsor-light",
-      "seconds": 0.149
+      "seconds": 0.146
     },
     {
       "image": "logo-flyer",
       "recipe": "sponsor-dark",
-      "seconds": 0.122
+      "seconds": 0.12
     },
     {
       "image": "logo-screenshot",
       "recipe": "sponsor-light",
-      "seconds": 0.097
+      "seconds": 0.091
     },
     {
       "image": "logo-screenshot",
       "recipe": "sponsor-dark",
-      "seconds": 0.121
+      "seconds": 0.091
     },
     {
       "image": "logo-stamp",
       "recipe": "sponsor-light",
-      "seconds": 0.154
+      "seconds": 0.12
     },
     {
       "image": "logo-stamp",
       "recipe": "sponsor-dark",
-      "seconds": 0.122
+      "seconds": 0.12
     }
   ],
-  "total_seconds": 9.62,
-  "peak_process_tree_rss_mib": 1639,
+  "total_seconds": 5.86,
+  "peak_process_tree_rss_mib": 1620,
   "cpu": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
   "cpu_count": 16,
   "memory_gib": 32,

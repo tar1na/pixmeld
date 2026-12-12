@@ -10,19 +10,19 @@ PixMeld runs as one Docker container on a Linux x86-64 server.
 
 The photos and logos below were made with an image-generation model. The people and companies are not real. [scripts/batch_demo.py](scripts/batch_demo.py) runs the whole demo against a real server and records the timings.
 
-### Four speaker photos, one recipe
+### Two speaker photos, one recipe
 
-A conference gets speaker photos taken anywhere: in a studio, on a stage under a spotlight, outdoors in harsh midday sun and in a dim hotel lobby. One recipe cuts each person out, evens out their tones and places them in front of the event's backdrop on cards of the same size, so the gallery looks like one photo session.
+A conference gets speaker photos taken anywhere, such as a studio portrait and a snapshot from a spotlit stage. One recipe cuts each person out, evens out their tones and places them in front of the event's backdrop on cards of the same size, so the gallery looks like one photo session.
 
-**Before:** four photos, and the event backdrop sent with each of them
+**Before:** two photos, and the event backdrop sent with each of them
 
-<img src="docs/images/demo/speakers-before.jpg" alt="Four source photos: a man in a suit in a grey studio, a woman with a microphone on a dark stage, a young man in a hoodie in a sunny plaza and a woman in a dim, warm hotel lobby" width="640">
+<img src="docs/images/demo/speakers-before.jpg" alt="Two source photos: a woman with a microphone on a dark stage and a man in a suit in a grey studio" width="640">
 
 <img src="docs/images/demo/backdrop.jpg" alt="An abstract indigo and teal backdrop with soft bokeh lights" width="200">
 
 **After**
 
-<img src="docs/images/demo/speakers-after.webp" alt="The same four people as matching speaker cards in front of a blurred indigo backdrop, each with a name and role below" width="640">
+<img src="docs/images/demo/speakers-after.webp" alt="The same two people as matching speaker cards in front of a blurred indigo backdrop, each with a name and role below" width="640">
 
 ```json
 {"version":1,"operations":[{"op":"portrait.v1","cutout":{"method":"ai","model":"quality","shrink":1,"black":0.15},"layout":{"width":800,"height":1000,"background":"#00000000","headroom":0.08,"fill_below_headroom":true}},{"op":"effect","kind":"local_contrast"},{"op":"canvas","width":800,"height":1000,"scale":1,"background_asset":"background","background_blur":16,"background_tint":"#101a3a80","shadow":{"color":"#05070f","opacity":0.3,"dx":0,"dy":6,"blur":50}}],"output":{"format":"webp","quality":90}}
@@ -37,9 +37,9 @@ for photo in speakers/*.jpg; do
 done
 ```
 
-The recipe has three steps. `portrait.v1` cuts the person out with the quality model and stands them on a transparent 800 × 1000 card, with the same space above every head and the body running off the bottom edge. Its `shrink` and `black` settings trim the thin outline where the old background shows through hair. Local contrast then lifts shadows from harsh sun and dim light. Last, a canvas lays the card over the backdrop, blurred and darkened, with a soft shadow behind the speaker.
+The recipe has three steps. `portrait.v1` cuts the person out with the quality model and stands them on a transparent 800 × 1000 card, with the same space above every head and the body running off the bottom edge. Its `shrink` and `black` settings trim the thin outline where the old background shows through hair. Local contrast then lifts the shadows left by stage lighting. Last, a canvas lays the card over the backdrop, blurred and darkened, with a soft shadow behind the speaker.
 
-None of the four cards needed a manual fix. The photos must show both shoulders: the card shows everything from the head down, so a photo cut off at the sides shows that cut. PixMeld does not detect faces, so the framing follows the photos; these are all from the waist up. In an earlier test, a busy café photo kept part of the guest standing behind the speaker.
+Neither card needed a manual fix. The photos must show both shoulders: the card shows everything from the head down, so a photo cut off at the sides shows that cut. PixMeld does not detect faces, so the framing follows the photos; both of these are from the waist up. In an earlier test, a busy café photo kept part of the guest standing behind the speaker.
 
 ### Four sponsor logos, light and dark
 
@@ -64,10 +64,10 @@ The dark version uses `"color":"#ffffff"` and `"background":"#111827"` instead. 
 | Requests, one at a time | Count | Time per request |
 |---|---:|---:|
 | Speaker card, first request (loads the quality model) | 1 | 3.1 s |
-| Speaker cards after that | 3 | 1.8–2.0 s |
-| Sponsor tiles, light and dark | 8 | 0.10–0.15 s |
+| Second speaker card | 1 | 1.8 s |
+| Sponsor tiles, light and dark | 8 | 0.09–0.15 s |
 
-All 12 requests took 9.6 seconds. The server's processes together peaked at 1.6 GiB of memory, sampled every 100 ms; that sum can count shared memory more than once. This ran on a laptop with an 8-core Intel Core i9-9880H and 32 GiB of RAM under macOS 15, from a source checkout with default settings, not in the supported Linux container. The raw numbers are in [run.json](docs/images/demo/run.json).
+All 10 requests took 5.9 seconds. The server's processes together peaked at 1.6 GiB of memory, sampled every 100 ms; that sum can count shared memory more than once. This ran on a laptop with an 8-core Intel Core i9-9880H and 32 GiB of RAM under macOS 15, from a source checkout with default settings, not in the supported Linux container. The raw numbers are in [run.json](docs/images/demo/run.json).
 
 ## Quick start
 

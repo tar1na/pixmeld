@@ -31,8 +31,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "docs/images/demo"
 # The fictional speakers in the demo photos, in file name order
 SPEAKERS = {
-    "speaker-lobby": ("Priya Raman", "Founder, Orchardine Farm"),
-    "speaker-outdoor": ("Finn O'Leary", "Head Roaster, Tidewick Coffee"),
     "speaker-stage": ("Mei Tanaka", "CTO, Bluvane Robotics"),
     "speaker-studio": ("Samuel Adeyemi", "CEO, Kestrelia"),
 }
