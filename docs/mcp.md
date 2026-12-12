@@ -52,4 +52,4 @@ Relative paths resolve against the folder the agent started `pixmeld mcp` in, so
 
 ## Security
 
-The tools read any image file and write any file the user running `pixmeld mcp` can, and they upload the images they read to the configured server. Point `PIXMELD_URL` only at a server you trust, and use HTTPS for a server on another machine. Agents usually ask before running a tool that writes files; the tools declare that they change files.
+The tools run with the permissions of the user running `pixmeld mcp`. They only upload files that are images or PDFs, so a misled agent cannot send other files, such as keys, to the server. They only write files with an image extension (.png, .jpg, .jpeg, .webp or .gif), never through a symlink, and never over an existing file unless the agent passes `overwrite: true`. Point `PIXMELD_URL` only at a server you trust, and use HTTPS for a server on another machine. Agents usually ask before running a tool that writes files; the tools declare that they change files.

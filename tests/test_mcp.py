@@ -132,6 +132,32 @@ def test_tools_refuse_unsafe_or_invalid_requests(tmp_path, monkeypatch):
         assert "extension" in error(
             "run_task", base | {"output_path": str(tmp_path / "out")}
         )
+        # An explicit format does not allow other files, nor writing via a link.
+        dotfile = tmp_path / ".profile"
+        dotfile.write_text("keep")
+        assert "extension" in error(
+            "run_task",
+            base
+            | {
+                "output_path": str(dotfile),
+                "output": {"format": "png"},
+                "overwrite": True,
+            },
+        )
+        assert dotfile.read_text() == "keep"
+        link = tmp_path / "link.png"
+        link.symlink_to(dotfile)
+        assert "symlink" in error(
+            "run_task", base | {"output_path": str(link), "overwrite": True}
+        )
+        assert dotfile.read_text() == "keep"
+        # Files that are not images are not sent to the server.
+        secret = tmp_path / "id_key"
+        secret.write_text("-----BEGIN PRIVATE KEY-----")
+        assert "not an image" in error(
+            "run_task",
+            base | {"input_path": str(secret), "output_path": str(tmp_path / "s.png")},
+        )
         assert "does not match" in error(
             "render",
             {

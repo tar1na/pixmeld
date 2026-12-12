@@ -86,14 +86,27 @@ class Http:
 
 
 def read(path, name):
+    """Read an image or PDF; anything else never leaves this machine."""
     file = Path(path).expanduser().resolve()
     if not file.is_file():
         raise ToolError(f"{name} {file} is not a file")
-    return file.name, file.read_bytes()
+    data = file.read_bytes()
+    if not data.startswith(b"%PDF-"):
+        try:
+            Picture.open(io.BytesIO(data)).verify()
+        except Exception as e:
+            raise ToolError(f"{name} {file} is not an image or PDF") from e
+    return file.name, data
 
 
 def destination(path, overwrite):
-    file = Path(path).expanduser().resolve()
+    """Only image files are written, never through a symlink."""
+    given = Path(path).expanduser()
+    if given.is_symlink():
+        raise ToolError(f"{given} is a symlink; write to a regular file")
+    file = given.resolve()
+    if file.suffix.lower() not in FORMATS:
+        raise ToolError("give output_path a .png, .jpg, .webp or .gif extension")
     if file.exists() and not overwrite:
         raise ToolError(f"{file} exists; pass overwrite=true to replace it")
     if not file.parent.is_dir():
@@ -103,22 +116,19 @@ def destination(path, overwrite):
 
 def settle(output, file):
     """Take the output format from the file extension unless it is set."""
-    wanted = FORMATS.get(file.suffix.lower())
+    wanted = FORMATS[file.suffix.lower()]
     if "format" in output.model_fields_set and output.format != "auto":
-        if wanted and wanted != output.format:
+        if wanted != output.format:
             raise ToolError(
                 f"output format {output.format} does not match {file.suffix}"
             )
         return output
-    if wanted is None:
-        raise ToolError("give output_path a .png, .jpg, .webp or .gif extension")
     return output.model_copy(update={"format": wanted})
 
 
 def deliver(file, kind, data, preview):
     fmt = kind.removeprefix("image/")
-    expected = FORMATS.get(file.suffix.lower())
-    if expected and expected != fmt:
+    if FORMATS[file.suffix.lower()] != fmt:
         raise ToolError(f"server returned {fmt}, which does not match {file.suffix}")
     file.write_bytes(data)
     picture = Picture.open(io.BytesIO(data))
