@@ -251,19 +251,6 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 - **Apps that accept uploads.** Avatars, previews and size limits applied on your own server before the images are stored.
 - **Publishing tools.** Thumbnails, PDF first-page previews and photo touch-ups inside a content pipeline.
 
-## How PixMeld compares
-
-Recipes, Docker deployment and background removal on the CPU are not unique to PixMeld. Each project below is described by what it is built for, then by what PixMeld adds.
-
-| Project | Built for | What PixMeld adds |
-|---|---|---|
-| [rembg](https://github.com/danielgatis/rembg) | Background removal as a library, a command-line tool and an HTTP server | The steps after the cutout: portraits, logo cleanup, recipes and durable jobs. PixMeld downloads the U²-Net model files that rembg publishes. |
-| [imgproxy](https://github.com/imgproxy/imgproxy) | Resizing and converting images on the fly as they are delivered | Preparing content before it is stored, such as cutouts, portraits and logos. The two can work side by side. |
-| [Batchroom](https://github.com/ekinarca/batchroom) | A batch image studio with a web UI, YAML recipes, a REST API and watch folders | Dedicated portrait and logo tasks, in an API-first service without a UI. |
-| [SnapOtter](https://github.com/snapotter-hq/SnapOtter), formerly Stirling Image | A broad toolkit for PDFs, images, video and audio, with a web UI, pipelines and a REST API | A narrower focus on preparing images, with portrait and logo tasks and durable jobs. |
-| [Cloudinary](https://cloudinary.com) | Managed image storage, transformation and delivery | Processing on your own infrastructure, with no usage-based pricing. PixMeld does not store or deliver images. |
-| [remove.bg](https://www.remove.bg) | Managed background removal | Processing on your own server, with no per-image charge. |
-
 ## Benchmarks
 
 Measured for 0.2.0rc1 on the laptop described above, from a source checkout with one thread per native library. Times are the median and 95th percentile of 20 warm requests per case (10 with the quality model), in milliseconds.
