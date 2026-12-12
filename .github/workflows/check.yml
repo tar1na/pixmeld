@@ -135,16 +135,16 @@ jobs:
       - name: Generate the API client and retrieve a durable result
         working-directory: scripts/sdk-smoke
         run: npm ci && npm run generate && npm run check && npm test -- /tmp/fixtures/photo.jpg
-      - name: Rehearse backup, upgrade from the 0.2.2 release and rollback on isolated volumes
+      - name: Rehearse backup, upgrade from the 0.2.3 release and rollback on isolated volumes
         run: |
           baseline_dir=$(mktemp -d)
-          git archive a4a60f7313be5a0002be142c8513eac94a75c70c | tar -xf - -C "$baseline_dir"
+          git archive a98d587fe4da5a36eac2e90cbffdf3ceff76cef3 | tar -xf - -C "$baseline_dir"
           docker build --quiet -t pixmeld-qa:baseline "$baseline_dir"
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           candidate=$(docker compose images -q pixmeld)
           donor=$(docker compose ps -q pixmeld)
           curl -fsS http://localhost:8000/source | jq -e --arg sha "$GITHUB_SHA" '.source | endswith($sha + ".tar.gz")'
-          python3 scripts/rehearse_upgrade.py --baseline pixmeld-qa:baseline --baseline-version 0.2.2 --candidate "$candidate" --model-source "$donor" --version "$version" > "$RUNNER_TEMP/rehearsal-linux-${{ matrix.arch }}.json"
+          python3 scripts/rehearse_upgrade.py --baseline pixmeld-qa:baseline --baseline-version 0.2.3 --candidate "$candidate" --model-source "$donor" --version "$version" > "$RUNNER_TEMP/rehearsal-linux-${{ matrix.arch }}.json"
           cat "$RUNNER_TEMP/rehearsal-linux-${{ matrix.arch }}.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

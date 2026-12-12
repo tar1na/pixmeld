@@ -1,12 +1,10 @@
-# PixMeld 0.2.3
+# PixMeld 0.2.4
 
-This release adds a Linux arm64 image and the first PyPI package. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The service code, HTTP API and on-disk data are unchanged from 0.2.2.
+This release adds an MCP server for AI agents. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The service, HTTP API and on-disk data are unchanged from 0.2.3.
 
-## Changes on main since 0.2.3
+## Changes in 0.2.4
 
-These are not in a release yet.
-
-- `pixmeld mcp` is an MCP server for AI agents such as Claude Code, Claude Desktop and Cursor. Its tools run named tasks and recipes on local image files through a PixMeld server and return the saved file with a preview. Install it with the new `mcp` extra; see [Using PixMeld from AI agents](https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md).
+- `pixmeld mcp` is an MCP server for AI agents such as Claude Code, Claude Desktop and Cursor. Its tools run named tasks and recipes on local image files through a PixMeld server and return the saved file with a preview. It only reads images and PDFs and only writes image files, never through a symlink, and never over an existing file unless asked. Install it with the new `mcp` extra, for example `claude mcp add pixmeld -- uvx --from "pixmeld[mcp]" pixmeld mcp`; see [Using PixMeld from AI agents](https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md).
 
 ## Changes in 0.2.3
 
@@ -40,13 +38,13 @@ These are not in a release yet.
 
 ## Upgrade and rollback
 
-0.2.3 uses the same on-disk schema as 0.2.2, 0.2.1, 0.2.0 and the 0.2.0rc2 through 0.2.0rc4 candidates.
+0.2.4 uses the same on-disk schema as 0.2.3, 0.2.2, 0.2.1, 0.2.0 and the 0.2.0rc2 through 0.2.0rc4 candidates.
 
 1. Drain callers, stop PixMeld and back up the **whole data volume**, including the SQLite database, artifacts and models. Keep the prior Compose file and its configuration. Pilot installs keep their rc4 files in [deploy/pilot](https://github.com/tar1na/pixmeld/tree/main/deploy/pilot).
 2. Replace the Compose file with the release file of the same name, so the project and volume names stay the same. Start it against the volume. Check /ready and model_files, download a known result, retry its idempotency key, let queued jobs finish and run a portrait. Use the same API keys across the upgrade.
-3. For rollback, stop 0.2.3 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.3 volume. Retain that volume for recovery.
+3. For rollback, stop 0.2.4 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.4 volume. Retain that volume for recovery.
 
-The release check builds the 0.2.2 release revision and the candidate on each platform, freezes a 0.2.2 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores 0.2.2 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
+The release check builds the 0.2.3 release revision and the candidate on each platform, freezes a 0.2.3 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores 0.2.3 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
 
 ## Release files and verification
 
