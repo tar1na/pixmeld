@@ -48,7 +48,23 @@ def main():
     check_cmd.add_argument(
         "--require-model", action="append", choices=cfg.MODELS, default=[]
     )
+    agent = commands.add_parser(
+        "mcp", help="serve PixMeld tools to AI agents over MCP on stdio"
+    )
+    agent.add_argument(
+        "--url", help="PixMeld server URL (default: PIXMELD_URL or localhost:8000)"
+    )
     args = parser.parse_args()
+    if args.command == "mcp":
+        try:
+            from .mcp_server import main as serve_mcp
+        except ImportError as exc:
+            parser.exit(
+                1,
+                f'pixmeld mcp needs the mcp extra: pip install "pixmeld[mcp]" ({exc})\n',
+            )
+        serve_mcp(args.url)
+        return
     if args.command == "preflight":
         from .preflight import DeploymentError, check
 

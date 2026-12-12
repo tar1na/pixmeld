@@ -111,6 +111,16 @@ pixmeld serve
 
 `pixmeld serve` listens on port 8000 of localhost, and keeps its jobs, results and models in `.pixmeld` in the current directory; set `PIXMELD_DATA` to keep them elsewhere. The release tests install the package on Linux and on macOS with Apple silicon.
 
+### From an AI agent (MCP)
+
+`pixmeld mcp` lets agents such as Claude Code, Claude Desktop and Cursor run tasks and recipes on files on your machine, using a running PixMeld server. For Claude Code:
+
+```sh
+claude mcp add pixmeld -- uvx --from "pixmeld[mcp]" pixmeld mcp
+```
+
+[Using PixMeld from AI agents](docs/mcp.md) covers other clients, remote servers with API keys, and the tools.
+
 A running server also serves interactive API docs at `/docs`. To run PixMeld as an HTTPS service that only answers callers with an API key, follow the [step-by-step setup on an Ubuntu server](deploy/README.md#shared-https-server). To build it from source, see [Run from a checkout](CONTRIBUTING.md#run-from-a-checkout).
 
 ## Features
@@ -288,6 +298,7 @@ All processes together peaked at 1115 MiB of memory with the fast model and 1711
 
 - [Using PixMeld](docs/usage.md): tasks and recipes, every recipe operation, jobs, API keys and rendering controls.
 - [Image endpoints](docs/image-endpoints.md): each named task with an example.
+- [Using PixMeld from AI agents](docs/mcp.md): the MCP server for Claude Code, Claude Desktop, Cursor and others.
 - [HTTP API reference](docs/api.md) and [openapi.json](docs/openapi.json).
 - [Deployment guide](deploy/README.md): local install, the HTTPS server with API keys, models, upgrades and build verification.
 - [Operations and scaling](docs/operations.md), [release notes, verification and rollback](docs/release-notes.md).

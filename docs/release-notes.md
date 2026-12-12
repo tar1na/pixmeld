@@ -2,6 +2,12 @@
 
 This release adds a Linux arm64 image and the first PyPI package. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The service code, HTTP API and on-disk data are unchanged from 0.2.2.
 
+## Changes on main since 0.2.3
+
+These are not in a release yet.
+
+- `pixmeld mcp` is an MCP server for AI agents such as Claude Code, Claude Desktop and Cursor. Its tools run named tasks and recipes on local image files through a PixMeld server and return the saved file with a preview. Install it with the new `mcp` extra; see [Using PixMeld from AI agents](https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md).
+
 ## Changes in 0.2.3
 
 - The image is published for Linux arm64 as well as x86-64, as one multi-platform index. Each platform's image is built and tested natively, including the upgrade rehearsal, and both are pulled back and smoke-tested after publishing.

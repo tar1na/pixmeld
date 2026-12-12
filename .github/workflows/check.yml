@@ -37,12 +37,12 @@ jobs:
           version: '0.13.15'
       - run: uv sync --locked --python 3.14
       - run: uv run --no-sync pytest -q
-      - name: Install the wheel with the ai extra and remove a background
+      - name: Install the wheel with the ai and mcp extras and remove a background
         run: |
           uv build --wheel --out-dir "$RUNNER_TEMP/dist"
           uv venv --python 3.14 "$RUNNER_TEMP/pip"
           wheel=$(ls "$RUNNER_TEMP"/dist/pixmeld-*.whl)
-          uv pip install --python "$RUNNER_TEMP/pip/bin/python" "$wheel[ai]"
+          uv pip install --python "$RUNNER_TEMP/pip/bin/python" "$wheel[ai,mcp]"
           cd "$RUNNER_TEMP"
           export PIXMELD_DATA="$RUNNER_TEMP/data"
           pip/bin/python "$GITHUB_WORKSPACE/bench/fixtures.py" fixtures
@@ -53,6 +53,22 @@ jobs:
           curl -fsS http://127.0.0.1:8000/ready | jq -e '.models.fast'
           curl --fail-with-body -sS -F file=@fixtures/portrait.png http://127.0.0.1:8000/v1/images/remove-background -o subject.png
           file subject.png | grep 'PNG image data'
+          # An agent launches pixmeld mcp over stdio and asks it for a cutout.
+          pip/bin/python - <<'PY'
+          import asyncio, json, os
+          from mcp import Client, StdioServerParameters
+          tmp = os.environ["RUNNER_TEMP"]
+          params = StdioServerParameters(command=f"{tmp}/pip/bin/pixmeld", args=["mcp"])
+          async def main():
+              async with Client(params) as client:
+                  result = await client.call_tool("run_task", {"task": "remove-background",
+                      "input_path": f"{tmp}/fixtures/portrait.png", "output_path": f"{tmp}/agent.png"})
+                  assert not result.is_error, result.content
+                  assert json.loads(result.content[0].text)["format"] == "png"
+                  assert result.content[1].type == "image"
+          asyncio.run(main())
+          PY
+          file agent.png | grep 'PNG image data'
       - if: failure()
         run: cat "$RUNNER_TEMP/serve.log" || true
   container:
