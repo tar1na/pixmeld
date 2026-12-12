@@ -1,14 +1,13 @@
-# PixMeld 0.2.1
+# PixMeld 0.2.2
 
-A maintenance release of 0.2.0, the first public release. It targets a single Linux x86-64 CPU host running Docker Compose. The service code, HTTP API and on-disk data are unchanged from 0.2.0.
+A maintenance release that moves the image to Python 3.14 and current package releases. It targets a single Linux x86-64 CPU host running Docker Compose. The service code, HTTP API and on-disk data are unchanged from 0.2.1 and 0.2.0.
 
-## Changes on main since 0.2.1
-
-These are not in a release yet.
+## Changes in 0.2.2
 
 - The image runs Python 3.14 on Debian 13 (`python:3.14-slim-trixie`) instead of Python 3.11 on Debian 12. PixMeld now supports Python 3.12 to 3.14 and no longer 3.11.
 - Current package releases: numpy 2.5.5, SciPy 1.18.1, FastAPI 0.168.0 and ONNX Runtime 1.32.0. Builds use uv 0.13.15.
 - PyMuPDF stays on 1.28.2, the newest 1.x release. PyMuPDF 2 bundles document-layout models and makes ONNX Runtime mandatory, which would roughly double its installed size (about 60 MB more) for first-page PDF rendering that 1.28 already does.
+- The README leads with a speaker-card and sponsor-logo demo made by [scripts/batch_demo.py](https://github.com/tar1na/pixmeld/blob/main/scripts/batch_demo.py), with its timings, and the recipes behind it are in [examples](https://github.com/tar1na/pixmeld/tree/main/examples). Recipe and HTTP API details moved to [docs/usage.md](https://github.com/tar1na/pixmeld/blob/main/docs/usage.md).
 
 ## Changes in 0.2.1
 
@@ -29,13 +28,13 @@ These are not in a release yet.
 
 ## Upgrade and rollback
 
-0.2.1 uses the same on-disk schema as 0.2.0 and the 0.2.0rc2 through 0.2.0rc4 candidates.
+0.2.2 uses the same on-disk schema as 0.2.1, 0.2.0 and the 0.2.0rc2 through 0.2.0rc4 candidates.
 
 1. Drain callers, stop PixMeld and back up the **whole data volume**, including the SQLite database, artifacts and models. Keep the prior Compose file and its configuration. Pilot installs keep their rc4 files in [deploy/pilot](https://github.com/tar1na/pixmeld/tree/main/deploy/pilot).
 2. Replace the Compose file with the release file of the same name, so the project and volume names stay the same. Start it against the volume. Check /ready and model_files, download a known result, retry its idempotency key, let queued jobs finish and run a portrait. Use the same API keys across the upgrade.
-3. For rollback, stop 0.2.1 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.1 volume. Retain that volume for recovery.
+3. For rollback, stop 0.2.2 and start the prior file against a **separate restore of the pre-upgrade backup**. Jobs submitted after that backup are present only on the 0.2.2 volume. Retain that volume for recovery.
 
-The release check builds the 0.2.0 release revision and the candidate, freezes a 0.2.0 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores 0.2.0 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
+The release check builds the 0.2.1 release revision and the candidate, freezes a 0.2.1 worker to leave a real job queued, stops and snapshots the volume, starts the candidate, runs inference, and restores 0.2.1 from the snapshot. It compares result checksums, job IDs and authentication on both paths. Each release attaches the rehearsal result for its exact commit.
 
 ## Release files and verification
 
