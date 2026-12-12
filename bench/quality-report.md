@@ -17,7 +17,7 @@ Inspection on light and dark canvases showed that full U²-Net retained more of 
 ## Reproduce
 
 ```sh
-uv sync --locked --extra ai --python 3.11
+uv sync --locked --extra ai --python 3.13
 uv run --no-sync pixmeld model fetch fast
 uv run --no-sync pixmeld model fetch quality
 uv run --no-sync python bench/quality.py --sheet /tmp/pixmeld-portraits.jpg

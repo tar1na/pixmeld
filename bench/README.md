@@ -19,7 +19,7 @@ Each warm row uses ten requests after a first request. At that sample size p95 i
 ## Repeat
 
 ```sh
-uv sync --locked --extra ai --python 3.11
+uv sync --locked --extra ai --python 3.13
 uv run --no-sync pixmeld model fetch
 export U2NET_HOME="$PWD/.pixmeld/models"
 uv run --no-sync python bench/compare.py --log /tmp/pixmeld-bench.log

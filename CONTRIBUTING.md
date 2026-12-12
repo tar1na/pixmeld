@@ -1,6 +1,6 @@
 # Contributing
 
-Install uv and run `uv sync --locked --python 3.11`. Run `make test` and `make lint` before submitting a change. For inference changes, install the ai extra, provision the pinned model, and run the benchmark on both revisions.
+Install uv and run `uv sync --locked --python 3.13`. PixMeld supports Python 3.12 to 3.14; the container uses 3.14. On Intel macOS, use 3.12 or 3.13 with the ai extra, because ONNX Runtime has no Python 3.14 build for that platform. Run `make test` and `make lint` before submitting a change. For inference changes, install the ai extra, provision the pinned model, and run the benchmark on both revisions.
 
 ## Run from a checkout
 
@@ -21,10 +21,10 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
   -F file=@samples/portrait.png -o cutout.png
 ```
 
-To run the service without Docker, with Python 3.11 or 3.12:
+To run the service without Docker, with Python 3.12 to 3.14:
 
 ```sh
-uv sync --locked --python 3.11 --extra ai
+uv sync --locked --python 3.13 --extra ai
 uv run --no-sync pixmeld serve
 ```
 

@@ -2,6 +2,14 @@
 
 A maintenance release of 0.2.0, the first public release. It targets a single Linux x86-64 CPU host running Docker Compose. The service code, HTTP API and on-disk data are unchanged from 0.2.0.
 
+## Changes on main since 0.2.1
+
+These are not in a release yet.
+
+- The image runs Python 3.14 on Debian 13 (`python:3.14-slim-trixie`) instead of Python 3.11 on Debian 12. PixMeld now supports Python 3.12 to 3.14 and no longer 3.11.
+- Current package releases: numpy 2.5.5, SciPy 1.18.1, FastAPI 0.168.0 and ONNX Runtime 1.32.0. Builds use uv 0.13.15.
+- PyMuPDF stays on 1.28.2, the newest 1.x release. PyMuPDF 2 bundles document-layout models and makes ONNX Runtime mandatory, which would roughly double its installed size (about 60 MB more) for first-page PDF rendering that 1.28 already does.
+
 ## Changes in 0.2.1
 
 - The image uses numpy 2.4.6 (0.2.0 shipped 2.2.6). The package now accepts numpy below 2.5.
