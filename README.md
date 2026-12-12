@@ -2,6 +2,8 @@
 
 <p align="center"><strong>A self-hosted image API for edits you make over and over.</strong></p>
 
+<p align="center"><a href="https://pixmeld.net">pixmeld.net</a> · <a href="https://pixmeld.net/#try">Try it online</a></p>
+
 I organize conferences, and I’ve learned that “please send a headshot” leaves a lot of room for interpretation. One speaker sends a studio portrait. Another sends a photo from their last talk, microphone and all.
 
 Then, just as the speaker page is ready, someone asks, “Can you use this one instead?”
