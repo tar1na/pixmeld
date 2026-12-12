@@ -12,29 +12,34 @@ The photos and logos below were made with an image-generation model. The people 
 
 ### Four speaker photos, one recipe
 
-A conference gets speaker photos in every shape: a studio headshot, a photo from the stage, a phone selfie and a snapshot in a café. One recipe cuts each person out with the quality model and places them on the same 600 × 750 card, with the same background color, headroom above the head and soft shadow.
+A conference gets speaker photos taken anywhere: in a studio, on a stage under a spotlight, outdoors in harsh midday sun and in a dim hotel lobby. One recipe cuts each person out, evens out their tones and places them in front of the event's backdrop on cards of the same size, so the gallery looks like one photo session.
 
-**Before**
+**Before:** four photos, and the event backdrop sent with each of them
 
-<img src="docs/images/demo/speakers-before.jpg" alt="Four source photos: a studio headshot, a woman speaking on a conference stage, a selfie in a park and a woman in a café" width="640">
+<img src="docs/images/demo/speakers-before.jpg" alt="Four source photos: a man in a suit in a grey studio, a woman with a microphone on a dark stage, a young man in a hoodie in a sunny plaza and a woman in a dim, warm hotel lobby" width="640">
+
+<img src="docs/images/demo/backdrop.jpg" alt="An abstract indigo and teal backdrop with soft bokeh lights" width="200">
 
 **After**
 
-<img src="docs/images/demo/speakers-after.webp" alt="The same four people as speaker cards on a light blue background, each with a name and company below" width="640">
+<img src="docs/images/demo/speakers-after.webp" alt="The same four people as matching speaker cards in front of a blurred indigo backdrop, each with a name and role below" width="640">
 
 ```json
-{"version":1,"operations":[{"op":"portrait.v1","cutout":{"method":"ai","model":"quality"},"layout":{"width":600,"height":750,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}],"output":{"format":"webp","quality":90}}
+{"version":1,"operations":[{"op":"portrait.v1","cutout":{"method":"ai","model":"quality","shrink":1,"black":0.15},"layout":{"width":800,"height":1000,"background":"#00000000","headroom":0.08,"fill_below_headroom":true}},{"op":"effect","kind":"local_contrast"},{"op":"canvas","width":800,"height":1000,"scale":1,"background_asset":"background","background_blur":16,"background_tint":"#101a3a80","shadow":{"color":"#05070f","opacity":0.3,"dx":0,"dy":6,"blur":50}}],"output":{"format":"webp","quality":90}}
 ```
 
 ```sh
-# speaker-card.json holds the recipe above
+# speaker-card.json holds the recipe above, backdrop.jpg is the event backdrop
 for photo in speakers/*.jpg; do
-  curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@"$photo" \
+  curl --fail-with-body -sS http://localhost:8000/v1/render \
+    -F file=@"$photo" -F background=@backdrop.jpg \
     -F 'recipe=<speaker-card.json' -o "cards/$(basename "$photo" .jpg).webp"
 done
 ```
 
-Two of the four cards need a manual fix. On the stage photo, the blue stage light leaves a blue rim around her hair and shoulders. In the café photo, a guest behind her and part of her chair stay in the cutout. The studio headshot and the selfie came out clean. The recipe lines up the top of each head and fills the card below it, so the framing follows the source: the selfie's head is larger than in the waist-up photos.
+The recipe has three steps. `portrait.v1` cuts the person out with the quality model and stands them on a transparent 800 × 1000 card, with the same space above every head and the body running off the bottom edge. Its `shrink` and `black` settings trim the thin outline where the old background shows through hair. Local contrast then lifts shadows from harsh sun and dim light. Last, a canvas lays the card over the backdrop, blurred and darkened, with a soft shadow behind the speaker.
+
+None of the four cards needed a manual fix. The photos must show both shoulders: the card shows everything from the head down, so a photo cut off at the sides shows that cut. PixMeld does not detect faces, so the framing follows the photos; these are all from the waist up. In an earlier test, a busy café photo kept part of the guest standing behind the speaker.
 
 ### Four sponsor logos, light and dark
 
@@ -58,11 +63,11 @@ The dark version uses `"color":"#ffffff"` and `"background":"#111827"` instead. 
 
 | Requests, one at a time | Count | Time per request |
 |---|---:|---:|
-| Speaker card, first request (loads the quality model) | 1 | 2.8 s |
-| Speaker cards after that | 3 | 1.4–1.6 s |
-| Sponsor tiles, light and dark | 8 | 0.08–0.12 s |
+| Speaker card, first request (loads the quality model) | 1 | 3.1 s |
+| Speaker cards after that | 3 | 1.8–2.0 s |
+| Sponsor tiles, light and dark | 8 | 0.10–0.15 s |
 
-All 12 requests took 8.0 seconds. The server's processes together peaked at 1.6 GiB of memory, sampled every 100 ms; that sum can count shared memory more than once. This ran on a laptop with an 8-core Intel Core i9-9880H and 32 GiB of RAM under macOS 15, from a source checkout with default settings, not in the supported Linux container. The raw numbers are in [run.json](docs/images/demo/run.json).
+All 12 requests took 9.6 seconds. The server's processes together peaked at 1.6 GiB of memory, sampled every 100 ms; that sum can count shared memory more than once. This ran on a laptop with an 8-core Intel Core i9-9880H and 32 GiB of RAM under macOS 15, from a source checkout with default settings, not in the supported Linux container. The raw numbers are in [run.json](docs/images/demo/run.json).
 
 ## Quick start
 

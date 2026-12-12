@@ -3,7 +3,8 @@
     python scripts/batch_demo.py
 
 Starts `pixmeld serve` on a free port with a throwaway data directory, posts
-every docs/images/demo/speaker-*.jpg with examples/speaker-card.json and every
+every docs/images/demo/speaker-*.jpg with examples/speaker-card.json and the
+event backdrop docs/images/demo/backdrop.jpg, and every
 docs/images/demo/logo-*.jpg with examples/sponsor-light.json and
 examples/sponsor-dark.json, one request at a time. It samples the memory of the
 server's whole process tree every 100 ms, writes the before and after images
@@ -30,10 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "docs/images/demo"
 # The fictional speakers in the demo photos, in file name order
 SPEAKERS = {
-    "speaker-cafe": ("Priya Raman", "Orchardine Farm"),
-    "speaker-selfie": ("Finn O'Leary", "Tidewick Coffee"),
-    "speaker-stage": ("Mei Tanaka", "Bluvane Robotics"),
-    "speaker-studio": ("Samuel Adeyemi", "Kestrelia"),
+    "speaker-lobby": ("Priya Raman", "Founder, Orchardine Farm"),
+    "speaker-outdoor": ("Finn O'Leary", "Head Roaster, Tidewick Coffee"),
+    "speaker-stage": ("Mei Tanaka", "CTO, Bluvane Robotics"),
+    "speaker-studio": ("Samuel Adeyemi", "CEO, Kestrelia"),
 }
 
 
@@ -81,19 +82,27 @@ def tile(images, columns, cell, background, gap=16):
     return sheet
 
 
-def speaker_cards(cards):
-    """Caption each portrait with the speaker's name and company."""
-    bold, small = ImageFont.load_default(30), ImageFont.load_default(24)
-    captioned = []
-    for name, img in cards.items():
-        card = Image.new("RGB", (img.width, img.height + 100), "#ffffff")
-        card.paste(img.convert("RGB"))
-        draw = ImageDraw.Draw(card)
-        person, company = SPEAKERS[name]
-        draw.text((20, img.height + 16), person, font=bold, fill="#1f2328")
-        draw.text((20, img.height + 56), company, font=small, fill="#57606a")
-        captioned.append(card)
-    return tile(captioned, 2, captioned[0].size, "#f6f8fa", gap=24)
+def speaker_gallery(cards, width=560, gap=36, page="#0b1020"):
+    """Lay the cards out as a two-column speaker gallery with names below."""
+    bold, small = ImageFont.load_default(30), ImageFont.load_default(22)
+    height = round(width * 1.25)
+    cell = (width, height + 96)
+    rows = -(-len(cards) // 2)
+    gallery = Image.new(
+        "RGB", (2 * width + 3 * gap, rows * cell[1] + (rows + 1) * gap), page
+    )
+    draw = ImageDraw.Draw(gallery)
+    corners = Image.new("L", (width, height))
+    ImageDraw.Draw(corners).rounded_rectangle((0, 0, width - 1, height - 1), 18, 255)
+    for k, (name, img) in enumerate(cards.items()):
+        x = gap + (k % 2) * (width + gap)
+        y = gap + (k // 2) * (cell[1] + gap)
+        photo = img.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
+        gallery.paste(photo, (x, y), corners)
+        person, role = SPEAKERS[name]
+        draw.text((x + 4, y + height + 18), person, font=bold, fill="#ffffff")
+        draw.text((x + 4, y + height + 58), role, font=small, fill="#8fb4d8")
+    return gallery
 
 
 def main():
@@ -140,13 +149,20 @@ def main():
                     for p in sorted(DEMO.glob("logo-*.jpg"))
                     for style in ("sponsor-light", "sponsor-dark")
                 ]
+                backdrop = (DEMO / "backdrop.jpg").read_bytes()
                 for name, style in jobs:
-                    source = (DEMO / f"{name}.jpg").read_bytes()
+                    files = {
+                        "file": (
+                            f"{name}.jpg",
+                            (DEMO / f"{name}.jpg").read_bytes(),
+                            "image/jpeg",
+                        )
+                    }
+                    if style == "speaker-card":
+                        files["background"] = ("backdrop.jpg", backdrop, "image/jpeg")
                     start = time.monotonic()
                     r = client.post(
-                        "/v1/render",
-                        files={"file": (f"{name}.jpg", source, "image/jpeg")},
-                        data={"recipe": recipe(style)},
+                        "/v1/render", files=files, data={"recipe": recipe(style)}
                     )
                     r.raise_for_status()
                     timings.append((name, style, round(time.monotonic() - start, 3)))
@@ -162,7 +178,7 @@ def main():
     tile(
         [Image.open(DEMO / f"{n}.jpg") for n in speakers], 2, (480, 480), "#d0d7de"
     ).save(DEMO / "speakers-before.jpg", quality=85, optimize=True)
-    speaker_cards({n: results[n, "speaker-card"] for n in speakers}).save(
+    speaker_gallery({n: results[n, "speaker-card"] for n in speakers}).save(
         DEMO / "speakers-after.webp", quality=85, method=6
     )
     tile([Image.open(DEMO / f"{n}.jpg") for n in logos], 2, (480, 320), "#d0d7de").save(
