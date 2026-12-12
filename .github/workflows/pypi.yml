@@ -1,0 +1,40 @@
+name: Publish to PyPI
+# Runs when a maintainer publishes a reviewed draft release. It uploads that
+# release's tested wheel and sdist, checked against its SHA256SUMS, with PyPI
+# trusted publishing. A PyPI version can never be replaced.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload again, for example v0.2.3
+        required: true
+permissions:
+  contents: read
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pixmeld/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the release's wheel and sdist and check them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          version=${TAG#v}
+          wheel=pixmeld-$version-py3-none-any.whl
+          sdist=pixmeld-$version.tar.gz
+          mkdir dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$wheel" -p "$sdist" -p SHA256SUMS -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          grep -E "  ($wheel|$sdist)\$" SHA256SUMS > checked
+          test "$(wc -l < checked)" -eq 2
+          sha256sum -c checked
+          mv "$wheel" "$sdist" "$GITHUB_WORKSPACE/dist/"
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

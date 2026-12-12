@@ -21,7 +21,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
   -F file=@samples/portrait.png -o cutout.png
 ```
 
-To run the service without Docker, with Python 3.12 to 3.14:
+To run the service without Docker, with Python 3.12 to 3.14 on Linux or macOS:
 
 ```sh
 uv sync --locked --python 3.13 --extra ai

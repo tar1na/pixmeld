@@ -1,8 +1,8 @@
 # Deploy PixMeld without a checkout
 
-Supported target: one Linux x86-64 Docker host with the Compose plugin 2.23.1 or later. Each [release](https://github.com/tar1na/pixmeld/releases/latest) includes two standalone Compose files with the tested PixMeld image digest already filled in. Pick one install. Keep its file and volume names for upgrades.
+Supported target: one Linux Docker host, x86-64 (amd64) or arm64, with the Compose plugin 2.23.1 or later. The image is one multi-platform index, so Docker pulls the variant for the host. Each [release](https://github.com/tar1na/pixmeld/releases/latest) includes two standalone Compose files with the tested PixMeld image digest already filled in. Pick one install. Keep its file and volume names for upgrades.
 
-Download the chosen file from the release assets into an empty directory using its original filename. The release also attaches image.txt and pixmeld-deployment-kit-VERSION.tar.gz, which contains both Compose files, the build record, dependency inventory, SBOM, provenance and checksums. The OCI attestations stay attached to the registry digest. The image is public, so no registry login is needed. The files for the 0.2.0rc4 pilot remain in [pilot/](pilot/) for upgrade and rollback reference.
+Download the chosen file from the release assets into an empty directory using its original filename. The release also attaches image.txt and pixmeld-deployment-kit-VERSION.tar.gz, which contains both Compose files, the build record, a dependency inventory for each platform, SBOM, provenance and checksums. The OCI attestations stay attached to the registry digest. The image is public, so no registry login is needed. The files for the 0.2.0rc4 pilot remain in [pilot/](pilot/) for upgrade and rollback reference.
 
 ## Local install
 
@@ -20,11 +20,11 @@ Use a photo on the host. This layout binds only to loopback. A source checkout, 
 
 ## Shared HTTPS server
 
-Get **compose.https.yaml** instead. It runs PixMeld behind Caddy, which obtains a certificate for your hostname, and PixMeld only processes requests that carry an API key. The steps below use Ubuntu; on another Linux x86-64 distribution, install Docker Engine and the Compose plugin from [Docker's instructions](https://docs.docker.com/engine/install/) and continue from step 2.
+Get **compose.https.yaml** instead. It runs PixMeld behind Caddy, which obtains a certificate for your hostname, and PixMeld only processes requests that carry an API key. The steps below use Ubuntu; on another Linux distribution, install Docker Engine and the Compose plugin from [Docker's instructions](https://docs.docker.com/engine/install/) and continue from step 2.
 
 You need:
 
-- An x86-64 server running Ubuntu 22.04, 24.04 or 26.04. The image is built for amd64 only, so `dpkg --print-architecture` must print `amd64`.
+- A server running Ubuntu 22.04, 24.04 or 26.04 on x86-64 or arm64: `dpkg --print-architecture` must print `amd64` or `arm64`.
 - A DNS name, such as images.example.org, pointing at the server, with inbound TCP ports 80 and 443 open in your provider's firewall, outbound HTTPS for certificate issuance and renewal, and a synchronized system clock.
 - At least 4 GB of memory. The PixMeld container may use up to 3 GiB.
 
@@ -106,11 +106,11 @@ Before upgrading, stop the application and back up the entire PixMeld data volum
 
 ## Verify the build
 
-The kit's image.txt is the immutable registry reference. dependency-inventory.json lists the actual Python distributions. sbom.json and provenance.json are extracted from BuildKit attestations bundled with that image's OCI index. Verify kit files with `sha256sum -c SHA256SUMS`. For independent inspection:
+The kit's image.txt is the immutable registry reference. dependency-inventory-linux-amd64.json and dependency-inventory-linux-arm64.json list the actual Python distributions in each platform's image. sbom.json and provenance.json are extracted from BuildKit attestations bundled with that image's OCI index. Verify kit files with `sha256sum -c SHA256SUMS`. For independent inspection:
 
 ```sh
 docker buildx imagetools inspect "$(cat image.txt)" --format '{{json .Provenance}}'
 docker buildx imagetools inspect "$(cat image.txt)" --format '{{json .SBOM}}'
 ```
 
-The release tag (for example ghcr.io/tar1na/pixmeld:0.2.0) points to the same index as image.txt. Linux arm64 is not a supported platform.
+The release tag (for example ghcr.io/tar1na/pixmeld:0.2.3) points to the same index as image.txt. From 0.2.3 that index holds a linux/amd64 and a linux/arm64 image; 0.2.2 and earlier are amd64 only. Each platform's image is built and tested on its own architecture, and the published index is checked to contain exactly those tested images.

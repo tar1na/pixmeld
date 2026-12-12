@@ -1,12 +1,25 @@
 [project]
 name = "pixmeld"
 version = "0.2.2"
-description = "Self-hosted recipe-driven image processing"
-readme = "README.md"
+description = "Self-hosted image processing API with AI background removal, portraits, logo cleanup and JSON recipes"
+dynamic = ["readme"]
 requires-python = ">=3.12,<3.15"
 authors = [{name="Teemu Arina"}]
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*.txt"]
+keywords = ["image-processing", "background-removal", "self-hosted", "fastapi", "onnx"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+]
 dependencies = [
     "fastapi>=0.116",
     "uvicorn>=0.35",
@@ -27,11 +40,26 @@ ai = ["onnxruntime>=1.20"]
 dev = ["httpx>=0.28", "pytest>=8", "ruff>=0.12"]
 [project.urls]
 Repository = "https://github.com/tar1na/pixmeld"
+Documentation = "https://github.com/tar1na/pixmeld/blob/main/docs/usage.md"
+Changelog = "https://github.com/tar1na/pixmeld/blob/main/docs/release-notes.md"
+Issues = "https://github.com/tar1na/pixmeld/issues"
 [project.scripts]
 pixmeld = "pixmeld.cli:main"
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
+# PyPI shows the README without the repository around it, so point its relative
+# image and document links at GitHub.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="(?!https?://)([^"]+)"'
+replacement = 'src="https://raw.githubusercontent.com/tar1na/pixmeld/main/\1"'
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)]+)\)'
+replacement = '](https://github.com/tar1na/pixmeld/blob/main/\1)'
 [tool.uv]
 # Intel macOS has no wheels for newer onnxruntime; everywhere else uses the current release
 constraint-dependencies = [

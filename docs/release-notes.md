@@ -2,6 +2,14 @@
 
 A maintenance release that moves the image to Python 3.14 and current package releases. It targets a single Linux x86-64 CPU host running Docker Compose. The service code, HTTP API and on-disk data are unchanged from 0.2.1 and 0.2.0.
 
+## Changes on main since 0.2.2
+
+These are not in a release yet.
+
+- The image is published for Linux arm64 as well as x86-64, as one multi-platform index. Each platform's image is built and tested natively, including the upgrade rehearsal, and both are pulled back and smoke-tested after publishing.
+- PixMeld is published on PyPI as `pixmeld`. CI tests the wheel with the `ai` extra on macOS with Apple silicon, including a background removal.
+- The deployment kit has a dependency inventory for each platform, and each release attaches a rehearsal result for each platform.
+
 ## Changes in 0.2.2
 
 - The image runs Python 3.14 on Debian 13 (`python:3.14-slim-trixie`) instead of Python 3.11 on Debian 12. PixMeld now supports Python 3.12 to 3.14 and no longer 3.11.
@@ -38,8 +46,8 @@ The release check builds the 0.2.1 release revision and the candidate, freezes a
 
 ## Release files and verification
 
-Each release attaches the tested wheel, source distribution, exact Git source archive, these notes, the rehearsal evidence, the deployment kit and SHA256SUMS. Run `sha256sum -c SHA256SUMS` in the directory holding the downloaded files. image.txt names the immutable registry digest; the version tag resolves to the same index. See [the deployment guide](https://github.com/tar1na/pixmeld/blob/main/deploy/README.md) to inspect the SBOM and provenance attestations.
+Each release attaches the tested wheel, source distribution, exact Git source archive, these notes, the rehearsal evidence for each platform, the deployment kit and SHA256SUMS. Run `sha256sum -c SHA256SUMS` in the directory holding the downloaded files. image.txt names the immutable registry digest; the version tag resolves to the same index. See [the deployment guide](https://github.com/tar1na/pixmeld/blob/main/deploy/README.md) to inspect the SBOM and provenance attestations.
 
 ## Publishing a release (maintainers)
 
-Update the version in pyproject.toml, run `uv lock`, regenerate the API reference with `python scripts/api_docs.py`, and update these notes. After CI passes on main, push the tag `v` + version on that commit. The tag run rebuilds and tests the image, rehearses the upgrade, publishes the tested digest under the version tag and `sha-<commit>`, smoke-tests both deployment files from the registry, and creates a **draft** release with the files attached. Review the draft and publish it. A changed image requires a new tag and a fresh run.
+Update the version in pyproject.toml, run `uv lock`, regenerate the API reference with `python scripts/api_docs.py`, and update these notes. After CI passes on main, push the tag `v` + version on that commit. The tag run builds and tests the image on amd64 and arm64, rehearses the upgrade on both, merges the two tested images into one index, publishes it under the version tag and `sha-<commit>`, smoke-tests both deployment files from the registry on both platforms, and creates a **draft** release with the files attached. Review the draft and publish it. Publishing runs the Publish to PyPI workflow, which uploads the release's wheel and sdist after checking them against SHA256SUMS. A PyPI version can never be replaced, so review the draft before publishing. A changed image requires a new tag and a fresh run.

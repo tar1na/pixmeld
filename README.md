@@ -6,7 +6,7 @@ Remove backgrounds, prepare logos, generate branded portraits, enhance photos an
 
 Speaker photos stay real photos. PixMeld cuts out and adjusts the original pixels instead of redrawing the image with a generative model, so the results have no AI-image fingerprints, such as invisible watermarks or a synthetic look, and cost no tokens.
 
-PixMeld runs as one Docker container on a Linux x86-64 server.
+PixMeld runs as one Docker container on a Linux server, x86-64 or arm64, or as a Python package on Linux and macOS.
 
 ## See it work
 
@@ -73,7 +73,7 @@ All 10 requests took 5.9 seconds. The server's processes together peaked at 1.6 
 
 ## Quick start
 
-You need a Linux x86-64 machine with Docker Engine and the Compose plugin 2.23.1 or later. Linux arm64 is not supported.
+You need a Linux machine, x86-64 or arm64, with Docker Engine and the Compose plugin 2.23.1 or later. Docker Desktop on a Mac with Apple silicon runs the same arm64 image, though the release tests don't cover that setup.
 
 ```sh
 mkdir pixmeld && cd pixmeld
@@ -98,6 +98,18 @@ curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@photo.jpg \
   -F 'recipe={"version":1,"operations":[{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":85}}' \
   -o photo.webp
 ```
+
+### Without Docker
+
+PixMeld is also a Python package for Python 3.12 to 3.14 on Linux and macOS. The `ai` extra adds the inference runtime for background removal:
+
+```sh
+pipx install "pixmeld[ai]"    # or: uv tool install "pixmeld[ai]"
+pixmeld model fetch fast
+pixmeld serve
+```
+
+`pixmeld serve` listens on port 8000 of localhost, and keeps its jobs, results and models in `.pixmeld` in the current directory; set `PIXMELD_DATA` to keep them elsewhere. The release tests install the package on Linux and on macOS with Apple silicon.
 
 A running server also serves interactive API docs at `/docs`. To run PixMeld as an HTTPS service that only answers callers with an API key, follow the [step-by-step setup on an Ubuntu server](deploy/README.md#shared-https-server). To build it from source, see [Run from a checkout](CONTRIBUTING.md#run-from-a-checkout).
 

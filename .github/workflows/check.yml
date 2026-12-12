@@ -5,11 +5,6 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
-    inputs:
-      publish_pilot:
-        description: Publish the tested Linux amd64 image to private GHCR
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -32,43 +27,75 @@ jobs:
         run: |
           uv export --locked --format requirements-txt --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.10.1 --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+  macos:
+    # Apple silicon: the locked tests, then the wheel installed the way pip users get it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.15'
+      - run: uv sync --locked --python 3.14
+      - run: uv run --no-sync pytest -q
+      - name: Install the wheel with the ai extra and remove a background
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv --python 3.14 "$RUNNER_TEMP/pip"
+          wheel=$(ls "$RUNNER_TEMP"/dist/pixmeld-*.whl)
+          uv pip install --python "$RUNNER_TEMP/pip/bin/python" "$wheel[ai]"
+          cd "$RUNNER_TEMP"
+          export PIXMELD_DATA="$RUNNER_TEMP/data"
+          pip/bin/python "$GITHUB_WORKSPACE/bench/fixtures.py" fixtures
+          pip/bin/pixmeld model fetch fast
+          pip/bin/pixmeld serve > serve.log 2>&1 &
+          trap 'kill %1 || true' EXIT
+          for i in {1..60}; do curl -fsS http://127.0.0.1:8000/ready >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/ready | jq -e '.models.fast'
+          curl --fail-with-body -sS -F file=@fixtures/portrait.png http://127.0.0.1:8000/v1/images/remove-background -o subject.png
+          file subject.png | grep 'PNG image data'
+      - if: failure()
+        run: cat "$RUNNER_TEMP/serve.log" || true
   container:
+    # Each platform is built once, natively, with attestations, and that exact
+    # digest is what the steps below test.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
     env:
-      # Build once with attestations for a private pilot dispatch or a v* release tag.
-      ATTESTED: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private) || startsWith(github.ref, 'refs/tags/v') }}
       PIXMELD_REVISION: ${{ github.sha }}
-    outputs:
-      tested_digest: ${{ steps.tested.outputs.digest }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - if: env.ATTESTED == 'true'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: env.ATTESTED == 'true'
-        name: Build once with dependency and source attestations
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build once with dependency and source attestations
         run: |
           command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
-          docker buildx build --platform linux/amd64 --provenance=mode=max --sbom=true \
+          echo "TESTED=$RUNNER_TEMP/tested" >> "$GITHUB_ENV"
+          TESTED=$RUNNER_TEMP/tested
+          mkdir -p "$TESTED"
+          docker buildx build --platform linux/${{ matrix.arch }} --provenance=mode=max --sbom=true \
             --build-arg "PIXMELD_REVISION=$GITHUB_SHA" -t "pixmeld-tested:$GITHUB_SHA" \
-            --output "type=oci,dest=$RUNNER_TEMP/pixmeld.oci.tar" .
+            --output "type=oci,dest=$TESTED/pixmeld.oci.tar" .
           docker run -d --name pixmeld-build-registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
           for i in {1..20}; do curl -fsS http://localhost:5000/v2/ && break; sleep 1; done
-          skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$RUNNER_TEMP/pixmeld.oci.tar" docker://localhost:5000/pixmeld:test
+          skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$TESTED/pixmeld.oci.tar" docker://localhost:5000/pixmeld:test
           digest="sha256:$(skopeo inspect --raw --tls-verify=false docker://localhost:5000/pixmeld:test | sha256sum | cut -d' ' -f1)"
           ref="localhost:5000/pixmeld@$digest"
           docker pull "$ref"
           printf 'services:\n  pixmeld:\n    image: %s\n' "$ref" > compose.override.yaml
           docker compose up --no-build --wait --wait-timeout 180
-      - if: env.ATTESTED != 'true'
-        run: docker compose up --build --wait --wait-timeout 180
-      - id: tested
-        if: env.ATTESTED == 'true'
+      - name: Record the tested digest and the image's dependency inventory
         run: |
           ref=$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q pixmeld)")
           [[ "$ref" =~ ^localhost:5000/pixmeld@(sha256:[0-9a-f]{64})$ ]]
-          echo "digest=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "${BASH_REMATCH[1]}" > "$TESTED/digest.txt"
+          docker compose exec -T pixmeld cat /opt/pixmeld/dependency-inventory.json > "$TESTED/dependency-inventory-linux-${{ matrix.arch }}.json"
+          jq -e 'map(.package) | index("pixmeld") != null' "$TESTED/dependency-inventory-linux-${{ matrix.arch }}.json"
       - name: Exercise the documented recipes in the production container
         run: |
           docker compose exec -T pixmeld sh -c 'test "$(id -u)" -ne 0'
@@ -101,18 +128,17 @@ jobs:
           candidate=$(docker compose images -q pixmeld)
           donor=$(docker compose ps -q pixmeld)
           curl -fsS http://localhost:8000/source | jq -e --arg sha "$GITHUB_SHA" '.source | endswith($sha + ".tar.gz")'
-          python scripts/rehearse_upgrade.py --baseline pixmeld-qa:baseline --baseline-version 0.2.1 --candidate "$candidate" --model-source "$donor" --version "$version" > "$RUNNER_TEMP/rehearsal.json"
-          cat "$RUNNER_TEMP/rehearsal.json"
+          python3 scripts/rehearse_upgrade.py --baseline pixmeld-qa:baseline --baseline-version 0.2.1 --candidate "$candidate" --model-source "$donor" --version "$version" > "$RUNNER_TEMP/rehearsal-linux-${{ matrix.arch }}.json"
+          cat "$RUNNER_TEMP/rehearsal-linux-${{ matrix.arch }}.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rehearsal-report
-          path: ${{ runner.temp }}/rehearsal.json
+          name: rehearsal-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/rehearsal-linux-${{ matrix.arch }}.json
           if-no-files-found: error
-      - if: env.ATTESTED == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tested-oci
-          path: ${{ runner.temp }}/pixmeld.oci.tar
+          name: tested-oci-${{ matrix.arch }}
+          path: ${{ env.TESTED }}/
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
@@ -121,8 +147,72 @@ jobs:
       - if: always()
         run: docker compose down -v
 
+  image:
+    # Merge the two tested platform images into one multi-platform index without
+    # touching GHCR, and check that it is made of exactly the tested manifests.
+    needs: container
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.merge.outputs.digest }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          buildkitd-config-inline: |
+            [registry."localhost:5000"]
+              http = true
+              insecure = true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tested-oci-*
+          path: ${{ runner.temp }}/tested
+      - id: merge
+        name: Merge the tested platform images into one index
+        run: |
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          docker run -d --name pixmeld-build-registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+          for i in {1..20}; do curl -fsS http://localhost:5000/v2/ && break; sleep 1; done
+          refs=()
+          for arch in amd64 arm64; do
+            dir="$RUNNER_TEMP/tested/tested-oci-$arch"
+            tested=$(cat "$dir/digest.txt")
+            test "sha256:$(skopeo inspect --raw "oci-archive:$dir/pixmeld.oci.tar" | sha256sum | cut -d' ' -f1)" = "$tested"
+            skopeo copy --all --preserve-digests --dest-tls-verify=false "oci-archive:$dir/pixmeld.oci.tar" "docker://localhost:5000/pixmeld:$arch"
+            skopeo inspect --raw --tls-verify=false "docker://localhost:5000/pixmeld@$tested" > "$RUNNER_TEMP/index-$arch.json"
+            refs+=("localhost:5000/pixmeld@$tested")
+          done
+          docker buildx imagetools create -t localhost:5000/pixmeld:merged "${refs[@]}"
+          skopeo inspect --raw --tls-verify=false docker://localhost:5000/pixmeld:merged > "$RUNNER_TEMP/index.json"
+          digest="sha256:$(sha256sum < "$RUNNER_TEMP/index.json" | cut -d' ' -f1)"
+          cat "$RUNNER_TEMP/index.json"
+          # The index holds exactly the tested image and attestation manifests of both platforms.
+          diff <(jq -r '.manifests[].digest' "$RUNNER_TEMP/index.json" | sort) \
+            <(jq -r '.manifests[].digest' "$RUNNER_TEMP"/index-amd64.json "$RUNNER_TEMP"/index-arm64.json | sort)
+          for arch in amd64 arm64; do
+            jq -e --arg a "$arch" '[.manifests[] | select(.platform.os=="linux" and .platform.architecture==$a)] | length==1' "$RUNNER_TEMP/index.json"
+          done
+          ref="localhost:5000/pixmeld@$digest"
+          docker buildx imagetools inspect "$ref" --format '{{json .SBOM}}' > "$RUNNER_TEMP/sbom.json"
+          docker buildx imagetools inspect "$ref" --format '{{json .Provenance}}' > "$RUNNER_TEMP/provenance.json"
+          for platform in linux/amd64 linux/arm64; do
+            jq -e --arg p "$platform" '.[$p] | [..|objects|select(has("spdxVersion") or has("bomFormat"))]|length>0' "$RUNNER_TEMP/sbom.json" >/dev/null
+            jq -e --arg p "$platform" '.[$p] | [..|objects|select(has("buildType"))]|length>0' "$RUNNER_TEMP/provenance.json" >/dev/null
+          done
+          mkdir -p "$RUNNER_TEMP/oci"
+          skopeo copy --all --preserve-digests --src-tls-verify=false "docker://$ref" "oci-archive:$RUNNER_TEMP/oci/pixmeld.oci.tar"
+          test "sha256:$(skopeo inspect --raw "oci-archive:$RUNNER_TEMP/oci/pixmeld.oci.tar" | sha256sum | cut -d' ' -f1)" = "$digest"
+          cp "$RUNNER_TEMP"/tested/tested-oci-*/dependency-inventory-*.json "$RUNNER_TEMP/oci/"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-oci
+          path: ${{ runner.temp }}/oci/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
   stage:
-    needs: [tests, container]
+    needs: [tests, macos, container]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,7 +221,8 @@ jobs:
           version: '0.13.15'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: rehearsal-report
+          pattern: rehearsal-linux-*
+          merge-multiple: true
           path: ${{ runner.temp }}/pixmeld-stage
       - name: Build, install, and checksum private release artifacts
         run: |
@@ -156,7 +247,7 @@ jobs:
           output=render(src.getvalue(),Recipe(operations=[{"op":"resize","width":6}]))
           assert Image.open(BytesIO(output)).size==(6,3)
           PY
-          sha256sum *.whl *.tar.gz RELEASE-NOTES.md rehearsal.json > SHA256SUMS
+          sha256sum *.whl *.tar.gz RELEASE-NOTES.md rehearsal-*.json > SHA256SUMS
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -165,42 +256,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  pilot:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_pilot && github.ref == 'refs/heads/main' && github.event.repository.private
-    needs: [container, stage]
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [image, stage]
     permissions:
       contents: read
       packages: write
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: tested-oci
-          path: ${{ runner.temp }}/oci
-      - name: Publish test-verified digest and extract build attestations
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TESTED_DIGEST: ${{ needs.container.outputs.tested_digest }}
-        run: |
-          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
-          bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/pilot-kit"
-      - name: Smoke-test both standalone deployments on a fresh runner
-        run: bash scripts/pilot-verify.sh "$RUNNER_TEMP/pilot-kit"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pixmeld-deployment-kit-${{ github.sha }}
-          path: ${{ runner.temp }}/pilot-kit/
-          if-no-files-found: error
-          retention-days: 30
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [container, stage]
-    permissions:
-      contents: write
-      packages: write
-    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Require the tag to match the package version
@@ -213,24 +277,55 @@ jobs:
         with:
           name: tested-oci
           path: ${{ runner.temp }}/oci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: pixmeld-release-${{ github.sha }}
-          path: ${{ runner.temp }}/stage
       - name: Publish the test-verified digest under the release tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTED_DIGEST: ${{ needs.container.outputs.tested_digest }}
+          TESTED_DIGEST: ${{ needs.image.outputs.digest }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
           bash scripts/publish-pilot.sh "$RUNNER_TEMP/oci/pixmeld.oci.tar" "$RUNNER_TEMP/kit"
-      - name: Smoke-test both standalone deployments on a fresh runner
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployment-kit
+          path: ${{ runner.temp }}/kit/
+          if-no-files-found: error
+
+  verify:
+    # Pull the published index on fresh runners of both platforms and run both deployments.
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deployment-kit
+          path: ${{ runner.temp }}/kit
+      - name: Smoke-test both standalone deployments
         run: bash scripts/pilot-verify.sh "$RUNNER_TEMP/kit"
+
+  release:
+    needs: [publish, verify]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deployment-kit
+          path: ${{ runner.temp }}/kit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pixmeld-release-${{ github.sha }}
+          path: ${{ runner.temp }}/stage
       - name: Create a draft GitHub release with the staged and deployment files
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.publish.outputs.version }}
         run: |
           kit="pixmeld-deployment-kit-$VERSION.tar.gz"
           tar -czf "$RUNNER_TEMP/$kit" -C "$RUNNER_TEMP" --transform "s|^kit|pixmeld-deployment-kit-$VERSION|" kit
@@ -241,5 +336,5 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "PixMeld $VERSION" --notes-file RELEASE-NOTES.md \
-            ./*.whl ./*.tar.gz RELEASE-NOTES.md rehearsal.json SHA256SUMS \
+            ./*.whl ./*.tar.gz RELEASE-NOTES.md rehearsal-*.json SHA256SUMS \
             "$RUNNER_TEMP/kit/compose.yaml" "$RUNNER_TEMP/kit/compose.https.yaml" "$RUNNER_TEMP/kit/image.txt"
