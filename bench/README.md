@@ -25,7 +25,7 @@ export U2NET_HOME="$PWD/.pixmeld/models"
 uv run --no-sync python bench/compare.py --log /tmp/pixmeld-bench.log
 ```
 
-The runner starts an isolated server, checks every HTTP result decodes, samples RSS, and prints JSON. For the original checkout, supply `--legacy /path/to/checkout` with its dependencies in .venv. The original source was 0ab20d3. Its original lockfile cannot install ONNX Runtime on Intel macOS, so the baseline used the installed versions in [baseline-macos-requirements.txt](results/baseline-macos-requirements.txt), including ONNX Runtime 1.23.2 and rembg 2.0.69. Renders use equivalent dimensions and encoding quality. The synthetic photo is deliberately noisy. Test sources are generated in memory and need no third-party assets.
+The runner starts an isolated server, checks every HTTP result decodes, samples RSS, and prints JSON. For the original checkout, supply `--legacy /path/to/checkout` with its dependencies in .venv. The original source was 0ab20d3. Its original lockfile cannot install ONNX Runtime on Intel macOS, so the baseline ran on separately installed packages, including ONNX Runtime 1.23.2, rembg 2.0.69 and Starlette 0.48.0. The full list of those packages is no longer in the repository, because these rembg and Starlette versions have known security advisories; it is still in the git history, in commit 8c37ae1. Renders use equivalent dimensions and encoding quality. The synthetic photo is deliberately noisy. Test sources are generated in memory and need no third-party assets.
 
 [Full baseline measurements](results/baseline-intel-mac.json) · [Full PixMeld measurements](results/pixmeld-intel-mac.json)
 
