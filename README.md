@@ -1,10 +1,100 @@
 <h1 align="center"><img src="docs/images/pixmeld-lockup.svg" alt="PixMeld" width="480"></h1>
 
-PixMeld is an image service you run on your own server. You send it a picture and say what you want done, and it sends back the finished image: a thumbnail, a portrait with the background removed, a tidied-up logo, a sharper photo, or a preview of a PDF's first page.
+<p align="center"><b>Automate repetitive image editing on your own server.</b></p>
 
-It is meant for websites and apps that do the same image work again and again, such as product photos, staff portraits or user uploads, and that want to keep those images on their own hardware instead of sending them to an outside service. PixMeld runs as one Docker container on an ordinary server. It needs no GPU, and once you have downloaded the model, background removal runs entirely on your server.
+Remove backgrounds, prepare logos, generate branded portraits, enhance photos and process images through a simple HTTP API. Combine operations into reusable JSON recipes. No GPU required. No per-image fees. No external image processing services: after a one-time model download, background removal runs entirely on your server.
 
-## What it can do
+PixMeld runs as one Docker container on a Linux x86-64 server.
+
+## See it work
+
+The photos and logos below were made with an image-generation model. The people and companies are not real. [scripts/batch_demo.py](scripts/batch_demo.py) runs the whole demo against a real server and records the timings.
+
+### Four speaker photos, one recipe
+
+A conference gets speaker photos in every shape: a studio headshot, a photo from the stage, a phone selfie and a snapshot in a café. One recipe cuts each person out with the quality model and places them on the same 600 × 750 card, with the same background color, headroom above the head and soft shadow.
+
+**Before**
+
+<img src="docs/images/demo/speakers-before.jpg" alt="Four source photos: a studio headshot, a woman speaking on a conference stage, a selfie in a park and a woman in a café" width="640">
+
+**After**
+
+<img src="docs/images/demo/speakers-after.webp" alt="The same four people as speaker cards on a light blue background, each with a name and company below" width="640">
+
+```json
+{"version":1,"operations":[{"op":"portrait.v1","cutout":{"method":"ai","model":"quality"},"layout":{"width":600,"height":750,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}],"output":{"format":"webp","quality":90}}
+```
+
+```sh
+# speaker-card.json holds the recipe above
+for photo in speakers/*.jpg; do
+  curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@"$photo" \
+    -F 'recipe=<speaker-card.json' -o "cards/$(basename "$photo" .jpg).webp"
+done
+```
+
+Two of the four cards need a manual fix. On the stage photo, the blue stage light leaves a blue rim around her hair and shoulders. In the café photo, a guest behind her and part of her chair stay in the cutout. The studio headshot and the selfie came out clean. The recipe lines up the top of each head and fills the card below it, so the framing follows the source: the selfie's head is larger than in the waist-up photos.
+
+### Four sponsor logos, light and dark
+
+Sponsors send an email-signature JPEG, a website screenshot or a scan of a printed flyer. The logo task keys out each background, trims the margins and recolors the logo, and a canvas centers it in a 480 × 240 tile: dark gray on white for a light page, white on dark navy for a dark one.
+
+**Before**
+
+<img src="docs/images/demo/logos-before.jpg" alt="Four source logos: a navy logo on white, a brown badge on cream paper, a teal logo on a grey web page and a green logo on kraft paper" width="640">
+
+**After**
+
+<img src="docs/images/demo/logos-after.webp" alt="The four logos in dark gray on white tiles, and again in white on dark navy tiles" width="640">
+
+```json
+{"version":1,"operations":[{"op":"logo.v1","color":"#1f2328","cutout":{"tolerance":110}},{"op":"canvas","width":480,"height":240,"margin":48,"background":"#ffffff"}],"output":{"format":"png"}}
+```
+
+The dark version uses `"color":"#ffffff"` and `"background":"#111827"` instead. All four logos came out clean on both backgrounds, with no manual fixes. The wide keying tolerance (110) also removes the grain of paper scans. It removes light details inside a logo as well, such as the propeller in the hexagon, which this logo's design leaves open anyway.
+
+### How long it took
+
+| Requests, one at a time | Count | Time per request |
+|---|---:|---:|
+| Speaker card, first request (loads the quality model) | 1 | 2.8 s |
+| Speaker cards after that | 3 | 1.4–1.6 s |
+| Sponsor tiles, light and dark | 8 | 0.08–0.12 s |
+
+All 12 requests took 8.0 seconds. The server's processes together peaked at 1.6 GiB of memory, sampled every 100 ms; that sum can count shared memory more than once. This ran on a laptop with an 8-core Intel Core i9-9880H and 32 GiB of RAM under macOS 15, from a source checkout with default settings, not in the supported Linux container. The raw numbers are in [run.json](docs/images/demo/run.json).
+
+## Quick start
+
+You need a Linux x86-64 machine with Docker Engine and the Compose plugin 2.23.1 or later. Linux arm64 is not supported.
+
+```sh
+mkdir pixmeld && cd pixmeld
+curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.yaml
+docker compose up -d --wait
+docker compose exec pixmeld pixmeld model fetch fast
+```
+
+The Compose file pins the released image by its digest and serves PixMeld on port 8000 of localhost only. `model fetch` downloads the fast background-removal model once, checks its checksum and keeps it on the data volume. Resizing, recipes and other work without AI need no model.
+
+Remove the background from a photo:
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
+  -F file=@photo.jpg -o result.png
+```
+
+Or send a recipe, here to fit the photo inside 640 × 640 and save it as WebP:
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@photo.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":85}}' \
+  -o photo.webp
+```
+
+A running server also serves interactive API docs at `/docs`. To run PixMeld as an HTTPS service that only answers callers with an API key, follow the [step-by-step setup on an Ubuntu server](deploy/README.md#shared-https-server). To build it from source, see [Run from a checkout](CONTRIBUTING.md#run-from-a-checkout).
+
+## Features
 
 | Job | What you get |
 |---|---|
@@ -12,31 +102,35 @@ It is meant for websites and apps that do the same image work again and again, s
 | Remove a background | A transparent cutout of a person or product, made by a U²-Net model. |
 | Portraits | A cutout placed on a solid color or on your own background image, with optional headroom and a soft shadow. |
 | Logos | The background keyed out of an opaque logo, empty space trimmed and, if you like, a new color. |
-| Photo touch-ups | Sharpening, noise reduction, local contrast, or an outline-drawing effect. |
+| Photo touch-ups | Sharpening, noise reduction, local contrast, black and white, or an outline-drawing effect. |
 | PDFs and GIFs | A picture of a PDF's first page, or an animated GIF that keeps its frame timing. |
 
-PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF, and writes PNG, JPEG, WebP or GIF.
+PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF, and writes PNG, JPEG, WebP or GIF. What it combines:
 
-## Examples
+- **Portrait composition.** Place a cutout on a color or a photo with set headroom, position, shoulder crop and shadow, so a set of portraits lines up.
+- **Logo preparation.** Key out a logo's background, trim the margins and recolor it in one request.
+- **One request, one encoding.** A recipe chains operations and encodes the result once, so no quality is lost between steps.
+- **Durable jobs with safe retries.** Submitted jobs are kept in a small on-disk database. Retrying with the same idempotency key returns the same job instead of starting a new one.
+- **Separate workers.** Ordinary image work and AI cutouts run in separate worker processes, so a slow cutout does not hold up thumbnails.
+- **AI on the CPU.** The U²-Net models run inside the same container, with no GPU or separate AI server.
+- **A documented API.** The [HTTP API reference](docs/api.md) covers every endpoint, field and error, and [openapi.json](docs/openapi.json) has the schema for API clients and code generators.
 
-Each pair shows an input and what PixMeld returned for the request under it. The inputs were made with an image-generation model, and the person is not real. [scripts/readme_examples.py](scripts/readme_examples.py) sends the same requests to regenerate the outputs. Transparent areas show as a checkerboard.
+## More examples
 
-**Cut a product out of a kitchen photo.** Remove-background with its defaults: the fast model finds the mug, then the result is cropped to it.
-
-| Before | After |
-|:---:|:---:|
-| <img src="docs/images/examples/product-before.jpg" alt="A green mug with a wooden handle on a cluttered kitchen counter" width="300"> | <img src="docs/images/examples/product-after.webp" alt="The mug alone on a transparent background" width="300"> |
-
-```sh
-curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
-  -F file=@mug.jpg -o mug.png
-```
+Each example shows an input and what PixMeld returned for the request under it. The inputs were made with an image-generation model, and the people are not real. [scripts/readme_examples.py](scripts/readme_examples.py) sends the same requests to regenerate the outputs. Transparent areas show as a checkerboard.
 
 **Turn an office snapshot into a staff portrait.** The quality model cuts out the person, who is placed on a brand color, or on a background photo uploaded with the request, here softened with a slight blur. Both get headroom above the head and a soft shadow. Fetch the quality model once with `pixmeld model fetch quality`.
 
-| Before | Uploaded background | On a brand color | On the new background |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/examples/portrait-before.jpg" alt="A smiling woman in a navy blazer in a busy open-plan office" width="200"> | <img src="docs/images/examples/portrait-background.jpg" alt="A sunny rooftop terrace with olive trees and a city skyline" width="200"> | <img src="docs/images/examples/portrait-after.webp" alt="The same woman on a plain light blue background with a soft shadow" width="200"> | <img src="docs/images/examples/portrait-new-background.webp" alt="The same woman standing in front of the blurred rooftop terrace" width="200"> |
+<table>
+<tr>
+<td align="center">Before<br><img src="docs/images/examples/portrait-before.jpg" alt="A smiling woman in a navy blazer in a busy open-plan office" width="300"></td>
+<td align="center">Uploaded background<br><img src="docs/images/examples/portrait-background.jpg" alt="A sunny rooftop terrace with olive trees and a city skyline" width="300"></td>
+</tr>
+<tr>
+<td align="center">On a brand color<br><img src="docs/images/examples/portrait-after.webp" alt="The same woman on a plain light blue background with a soft shadow" width="300"></td>
+<td align="center">On the new background<br><img src="docs/images/examples/portrait-new-background.webp" alt="The same woman standing in front of the blurred rooftop terrace" width="300"></td>
+</tr>
+</table>
 
 ```sh
 # On a brand color
@@ -52,9 +146,16 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
 
 **Lift a logo off a paper scan, then recolor it.** The logo task keys out the paper, trims the empty margins and adds 24 transparent pixels around the logo. A scan's paper has some texture, so a wider keying tolerance than the default removes it cleanly. Give the logo task a color and follow it with a canvas to get a one-color version on a solid background.
 
-| Before | Transparent | Black on white | White on black |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/examples/logo-before.jpg" alt="A teal bakery logo printed on off-white paper with wide margins" width="200"> | <img src="docs/images/examples/logo-after.webp" alt="The teal logo alone on a transparent background" width="200"> | <img src="docs/images/examples/logo-black-on-white.webp" alt="The logo in black, centered on a white square" width="200"> | <img src="docs/images/examples/logo-white-on-black.webp" alt="The logo in white, centered on a black square" width="200"> |
+<table>
+<tr>
+<td align="center">Before<br><img src="docs/images/examples/logo-before.jpg" alt="A teal bakery logo printed on off-white paper with wide margins" width="300"></td>
+<td align="center">Transparent<br><img src="docs/images/examples/logo-after.webp" alt="The teal logo alone on a transparent background" width="300"></td>
+</tr>
+<tr>
+<td align="center">Black on white<br><img src="docs/images/examples/logo-black-on-white.webp" alt="The logo in black, centered on a white square" width="300"></td>
+<td align="center">White on black<br><img src="docs/images/examples/logo-white-on-black.webp" alt="The logo in white, centered on a black square" width="300"></td>
+</tr>
+</table>
 
 ```sh
 # Transparent
@@ -76,9 +177,15 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
 
 **Brighten a dull phone photo, or make it black and white.** A three-step recipe lifts the exposure, adds contrast and color, brings out local contrast and sharpens a little. For black and white, a recipe brings out local contrast first, drops the color, then stretches the tones so the darkest parts reach black and the sky reaches near white, adds a little contrast and sharpens.
 
-| Before | Color | Black and white |
-|:---:|:---:|:---:|
-| <img src="docs/images/examples/photo-before.jpg" alt="A hazy, dim photo of a harbour town at dusk" width="260"> | <img src="docs/images/examples/photo-after.webp" alt="The same harbour, brighter and more colorful" width="260"> | <img src="docs/images/examples/photo-grayscale.webp" alt="The same harbour in black and white, from deep black shadows to a bright sky" width="260"> |
+<table>
+<tr>
+<td align="center" colspan="2">Before<br><img src="docs/images/examples/photo-before.jpg" alt="A hazy, dim photo of a harbour town at dusk" width="400"></td>
+</tr>
+<tr>
+<td align="center">Color<br><img src="docs/images/examples/photo-after.webp" alt="The same harbour, brighter and more colorful" width="300"></td>
+<td align="center">Black and white<br><img src="docs/images/examples/photo-grayscale.webp" alt="The same harbour in black and white, from deep black shadows to a bright sky" width="300"></td>
+</tr>
+</table>
 
 ```sh
 # Color
@@ -96,11 +203,23 @@ curl --fail-with-body -sS http://localhost:8000/v1/render \
 
 **Fix or restyle a photo with one effect.** Autocontrast stretches each color channel to its full range, which takes the color cast and haze out of a faded print. Denoise is a median filter that removes isolated specks, as from dust on a scan or dead sensor pixels; specks were added to this photo for the example. The outline style smooths the photo, then traces its edges as a line drawing.
 
-| Effect | Before | After |
-|:---:|:---:|:---:|
-| Autocontrast | <img src="docs/images/examples/autocontrast-before.jpg" alt="A faded, yellowed photo of a lighthouse on a rocky coast" width="300"> | <img src="docs/images/examples/autocontrast-after.webp" alt="The same lighthouse with a blue sea and dark rocks restored" width="300"> |
-| Denoise | <img src="docs/images/examples/denoise-before.jpg" alt="A tabby cat on a windowsill, covered in black and white specks" width="300"> | <img src="docs/images/examples/denoise-after.webp" alt="The same cat with the specks removed" width="300"> |
-| Outline | <img src="docs/images/examples/outline-before.jpg" alt="A red bicycle with a wicker basket against a white wall" width="300"> | <img src="docs/images/examples/outline-after.webp" alt="The bicycle as glowing outlines on black" width="300"> |
+<table>
+<tr><th colspan="2">Autocontrast</th></tr>
+<tr>
+<td align="center"><img src="docs/images/examples/autocontrast-before.jpg" alt="A faded, yellowed photo of a lighthouse on a rocky coast" width="300"></td>
+<td align="center"><img src="docs/images/examples/autocontrast-after.webp" alt="The same lighthouse with a blue sea and dark rocks restored" width="300"></td>
+</tr>
+<tr><th colspan="2">Denoise</th></tr>
+<tr>
+<td align="center"><img src="docs/images/examples/denoise-before.jpg" alt="A tabby cat on a windowsill, covered in black and white specks" width="300"></td>
+<td align="center"><img src="docs/images/examples/denoise-after.webp" alt="The same cat with the specks removed" width="300"></td>
+</tr>
+<tr><th colspan="2">Outline</th></tr>
+<tr>
+<td align="center"><img src="docs/images/examples/outline-before.jpg" alt="A red bicycle with a wicker basket against a white wall" width="300"></td>
+<td align="center"><img src="docs/images/examples/outline-after.webp" alt="The bicycle as glowing outlines on black" width="300"></td>
+</tr>
+</table>
 
 ```sh
 curl --fail-with-body -sS http://localhost:8000/v1/images/effect \
@@ -113,171 +232,61 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/enhance \
   -F file=@bicycle.jpg -F 'options={"style":"outline"}' -o bicycle-outline.png
 ```
 
-## How it works
+**Cut a product out of a kitchen photo.** Remove-background with its defaults: the fast model finds the mug, then the result is cropped to it.
 
-There are two ways to ask for an image:
-
-- **One task.** Post the image to a [named endpoint](docs/image-endpoints.md), such as `/v1/images/thumbnail` or `/v1/images/remove-background`, and the finished image comes back in the response.
-- **A recipe.** For several steps, send a short JSON recipe with the image, for example "trim, resize, then save as WebP". PixMeld applies the steps in order and returns the result in the same way.
-
-For slow work, or when a client needs to retry safely, submit the recipe as a job instead and collect the result when it is ready. Jobs are kept in a small database on disk, and finished results stay available for 24 hours by default.
-
-## Try it
-
-From a checkout, run:
-
-```sh
-docker compose up --build -d --wait
-docker compose exec -T pixmeld python bench/fixtures.py /tmp/samples
-docker compose cp pixmeld:/tmp/samples ./samples
-curl --fail-with-body -sS http://localhost:8000/v1/render \
-  -F file=@samples/photo.jpg -F 'recipe=<examples/thumbnail.json' -o thumbnail.jpg
-```
-
-The [HTTP API reference](docs/api.md) documents every endpoint, field and error, and a running server also serves interactive docs at `/docs`. The example recipes work offline. To use AI cutouts, run `docker compose exec pixmeld pixmeld model fetch` once. The command verifies the model checksum and stores it on the volume. A normal render never downloads a model. Then remove the background from the sample portrait:
+| Before | After |
+|:---:|:---:|
+| <img src="docs/images/examples/product-before.jpg" alt="A green mug with a wooden handle on a cluttered kitchen counter" width="300"> | <img src="docs/images/examples/product-after.webp" alt="The mug alone on a transparent background" width="300"> |
 
 ```sh
 curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
-  -F file=@samples/portrait.png -o cutout.png
+  -F file=@mug.jpg -o mug.png
 ```
 
-To run the prebuilt image on a server without a checkout, follow [Run it on an Ubuntu server](#run-it-on-an-ubuntu-server) below or the [standalone deployment guide](deploy/README.md). Each [release](https://github.com/tar1na/pixmeld/releases) includes digest-pinned Compose files for a local install and for a shared HTTPS server.
+## Use cases
 
-For local development with Python 3.11 or 3.12:
+- **Event and conference sites.** Speaker cards and sponsor walls from whatever photos and logos people send.
+- **Team pages.** Matching staff portraits from office snapshots.
+- **Online shops.** Product cutouts and thumbnails from phone photos.
+- **Apps that accept uploads.** Avatars, previews and size limits applied on your own server before the images are stored.
+- **Publishing tools.** Thumbnails, PDF first-page previews and photo touch-ups inside a content pipeline.
 
-```sh
-uv sync --locked --python 3.11 --extra ai
-uv run --no-sync pixmeld serve
-```
+## How PixMeld compares
 
-## Run it on an Ubuntu server
+Recipes, Docker deployment and background removal on the CPU are not unique to PixMeld. Each project below is described by what it is built for, then by what PixMeld adds.
 
-These steps set up PixMeld as an HTTPS service that only processes requests carrying an API key. They use the release's `compose.https.yaml`: Caddy obtains a certificate for your hostname and passes requests on to PixMeld, which checks the key.
+| Project | Built for | What PixMeld adds |
+|---|---|---|
+| [rembg](https://github.com/danielgatis/rembg) | Background removal as a library, a command-line tool and an HTTP server | The steps after the cutout: portraits, logo cleanup, recipes and durable jobs. PixMeld downloads the U²-Net model files that rembg publishes. |
+| [imgproxy](https://github.com/imgproxy/imgproxy) | Resizing and converting images on the fly as they are delivered | Preparing content before it is stored, such as cutouts, portraits and logos. The two can work side by side. |
+| [Batchroom](https://github.com/ekinarca/batchroom) | A batch image studio with a web UI, YAML recipes, a REST API and watch folders | Dedicated portrait and logo tasks, in an API-first service without a UI. |
+| [SnapOtter](https://github.com/snapotter-hq/SnapOtter), formerly Stirling Image | A broad toolkit for PDFs, images, video and audio, with a web UI, pipelines and a REST API | A narrower focus on preparing images, with portrait and logo tasks and durable jobs. |
+| [Cloudinary](https://cloudinary.com) | Managed image storage, transformation and delivery | Processing on your own infrastructure, with no usage-based pricing. PixMeld does not store or deliver images. |
+| [remove.bg](https://www.remove.bg) | Managed background removal | Processing on your own server, with no per-image charge. |
 
-You need:
+## Benchmarks
 
-- An x86-64 server running Ubuntu 22.04, 24.04 or 26.04. The image is built for amd64 only, so `dpkg --print-architecture` must print `amd64`.
-- A DNS name, such as images.example.org, pointing at the server, with inbound TCP ports 80 and 443 open in your provider's firewall.
-- At least 4 GB of memory. The PixMeld container may use up to 3 GiB.
+Measured for 0.2.0rc1 on the laptop described above, from a source checkout with one thread per native library. Times are the median and 95th percentile of 20 warm requests per case (10 with the quality model), in milliseconds.
 
-**1. Install Docker.** The Compose files need the Compose plugin 2.23.1 or later, so install Docker Engine from [Docker's apt repository](https://docs.docker.com/engine/install/ubuntu/):
+| Operation | Fast model | Quality model |
+|---|---:|---:|
+| Thumbnail | 113 / 125 | 109 / 133 |
+| Logo recolor and trim | 38 / 64 | 43 / 68 |
+| Portrait on a solid background | 120 / 146 | 119 / 126 |
+| AI portrait | 663 / 714 | 1452 / 1604 |
+| Thumbnail while AI portraits run | 119 / 128 | 126 / 131 |
 
-```sh
-sudo apt update
-sudo apt install ca-certificates curl
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
-Components: stable
-Architectures: $(dpkg --print-architecture)
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-sudo apt update
-sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo docker compose version
-```
+All processes together peaked at 1115 MiB of memory with the fast model and 1711 MiB with the quality model. These numbers describe that laptop, not the supported Linux container. [The benchmark page](bench/README.md) has the method, the raw results and how to repeat it on your own host.
 
-On Ubuntu, Docker starts at boot by default.
+## Documentation
 
-**2. Download the Compose file and create a key.** Work in a directory of your own on the server:
-
-```sh
-mkdir ~/pixmeld && cd ~/pixmeld
-curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.https.yaml
-install -d -m 700 secrets
-(umask 077; openssl rand -hex 32 > secrets/api_keys)
-chmod 444 secrets/api_keys
-printf 'PIXMELD_DOMAIN=%s\n' images.example.org > .env
-```
-
-Replace images.example.org with your hostname. `secrets/api_keys` holds one key per line. The container runs as its own user, which needs the read bit on the file, and the private directory keeps other users on the server away from it.
-
-**3. Start the service.**
-
-```sh
-sudo docker compose -f compose.https.yaml pull
-sudo docker compose -f compose.https.yaml run --rm --no-deps pixmeld pixmeld preflight --require-auth
-sudo docker compose -f compose.https.yaml up -d --wait
-```
-
-Preflight stops here if there is no key or the data volume is not writable. Both containers restart after a crash or a reboot (`restart: unless-stopped`), so PixMeld runs as a service without a systemd unit of its own. Only Caddy publishes ports (80 and 443). Docker opens published ports itself, bypassing ufw rules, and the PixMeld container publishes none.
-
-**4. Check that the key is required.** With a photo on the server:
-
-```sh
-curl -fsS https://images.example.org/ready
-curl -sS -o /dev/null -w '%{http_code}\n' -F file=@photo.jpg \
-  https://images.example.org/v1/images/thumbnail
-{ printf 'Authorization: Bearer '; head -n 1 secrets/api_keys; } | \
-  curl --fail-with-body -sS -H @- -F file=@photo.jpg \
-    https://images.example.org/v1/images/thumbnail -o thumbnail.png
-```
-
-The readiness check answers without a key. The upload without a key prints 401. The last request reads the key from standard input, which keeps it out of the command line, and writes a thumbnail. Give each client its key over a private channel. Clients send it in an `Authorization: Bearer` header.
-
-For background removal and portraits, fetch a model onto the data volume once. The running service picks it up without a restart. The portrait example above uses the larger `quality` model, fetched the same way.
-
-```sh
-sudo docker compose -f compose.https.yaml run --rm --no-deps pixmeld pixmeld model fetch fast
-```
-
-The [deployment guide](deploy/README.md) covers more keys, key rotation, required models, memory limits and upgrades.
-
-## Recipes
-
-A recipe applies operations in order, then encodes once. This example trims empty space, resizes the subject to fit inside 640 × 640, and returns a WebP image.
-
-```json
-{"version":1,"operations":[{"op":"trim","padding":12},{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":90}}
-```
-
-| Operation | Behavior |
-|---|---|
-| `resize`, `crop`, `rotate`, `flip` | Fit inside bounds, cover and center-crop, or stretch. Crop coordinates start at the top left of the current oriented image. Positive rotations are counterclockwise. |
-| `adjust`, `effect` | Change brightness, contrast, saturation, or opacity. Effects include grayscale, invert, blur, sharpen, autocontrast, denoise (a median filter), edge_outline, local_contrast, and edge_preserving_denoise. |
-| `cutout`, `trim`, `tint` | Preserve existing alpha, key a solid background, or run U2-Net inference. Trim to visible pixels and recolor without filling transparent holes. |
-| `close_mask`, `pad` | Close small gaps in the alpha channel with a disk of radius 1–5 pixels, keeping soft edges. Add a transparent border of up to 256 pixels. |
-| `canvas` | Place the subject on a solid color or an uploaded background. Set position, scale, headroom, and shadow. Headroom is the fraction of canvas height above the subject. |
-| `portrait.v1` | Cut out, trim, optionally mirror with `flip_portrait`, and place with `layout`. Defaults to AI removal. See [the offline chroma example](examples/portrait.json). |
-| `logo.v1` | Preserve existing transparency or key the corner background color on opaque images, trim, add padding and optionally recolor. See [the logo example](examples/logo.json). |
-| `remove-background.v1` | AI cutout with the fast model, one-pixel gap closing, and a crop around the largest subject. Set trim to null to keep the source frame. |
-| `enhance.v1` | Preset styles photo, detail, denoise, and outline. |
-
-The [API reference](docs/api.md#schemas) lists every field, enum, bound and default, and a running server serves the same JSON Schema at `/v1/recipe-schema`. JPEG, PNG, GIF, WebP, BMP, and TIFF inputs are supported. PDF inputs render page one at 2× scale. Non-GIF output uses frame one. GIF output carries frame delays and loop settings. PixMeld applies EXIF orientation, converts embedded color profiles to sRGB, strips input metadata, and flattens transparency onto white for JPEG. PNG output keeps an alpha channel even when every pixel is opaque, so a JPEG photo saved as PNG becomes RGBA. The exception is a recipe that only resizes a JPEG without an embedded color profile, which stays RGB. WebP and JPEG output of an opaque result has no alpha channel. To get JPEG for opaque results and PNG for transparent ones, set the output format to `auto`.
-
-## HTTP API
-
-For a single task, post an image directly to a [named image endpoint](docs/image-endpoints.md), such as `/v1/images/remove-background`, `/v1/images/portrait`, or `/v1/images/trim`. Use a recipe for a sequence or a durable job. The [HTTP API reference](docs/api.md) covers every request and response in detail, and [openapi.json](docs/openapi.json) has the same schema for API clients and code generators.
-
-| Request | Response |
-|---|---|
-| `POST /v1/render` | Encoded image with the matching MIME type and filename. Temporary job files are removed after the response bytes are ready. |
-| `POST /v1/jobs` | HTTP 202 with an ID, status URL, and Location header. Use an optional `Idempotency-Key` for retries. Reusing the key with different content returns 409. |
-| `GET /v1/jobs/{id}` | State is `queued`, `running`, `succeeded`, or `failed`. Completed jobs include a result URL or a processing error. |
-| `GET /v1/jobs/{id}/result` | Encoded image, 409 while pending, the job's error status (422, 500, or 503) if it failed, or 404 after expiry. |
-
-Both submission endpoints accept multipart fields `file`, `recipe` (JSON text), and an optional `background` file. Select that image with `"background_asset":"background"` in the canvas. With remote fetching enabled, send JSON containing `source`, optional `background`, and `recipe`. Sources must be public HTTPS assets on port 443. PixMeld validates each redirect and connects to the validated address with TLS hostname verification.
-
-```sh
-curl -sS --fail-with-body http://localhost:8000/v1/jobs \
-  -H 'Idempotency-Key: product-logo-1' \
-  -F file=@samples/logo.png -F 'recipe=<examples/logo.json'
-# Poll the returned status_url and download result_url when state is succeeded.
-```
-
-The Compose port binds to localhost. Local mode uses one shared caller identity. Set `PIXMELD_API_KEYS` to comma-separated high-entropy secrets before sharing the service and terminate TLS at your reverse proxy. Send `Authorization: Bearer <key>` on every processing, job, and metrics request. Each key owns its jobs. Rotate keys after draining or retrieving their outstanding jobs. On a shared server, mount the keys as a file with `PIXMELD_API_KEYS_FILE` and set `PIXMELD_REQUIRE_AUTH=1` so that startup fails without them. The [HTTPS deployment kit](deploy/README.md) does both.
-
-## Rendering controls in 0.2
-
-- **Resize and rotate.** Give resize a width, a height, or both. One dimension preserves aspect ratio. Set shrink_only for maximum bounds or thumbnails. Set rotate.expand to false to retain the original frame.
-- **Cutouts.** AI accepts model fast (default) or quality (full U²-Net). Fetch the profile once before use. The [quality portrait recipe](examples/quality-portrait.json) demonstrates the full model. Adaptive preserves existing transparency, uses chroma on a uniform border, and uses AI on a complex border. Contrast and edge preprocessing affect the inferred mask only. Shrink erodes the mask in pixels; feather softens it; black/white specify normalized levels; supersample accepts 1, 2 or 3. Existing auto recipes keep their original behavior.
-- **Composition.** Canvas dimensions accept pixels, source (original oriented source dimension), or aspect (derive from the other dimension and the original source ratio). Position the subject with margin, headroom, fill_below_headroom and shoulder_crop. For a background asset, choose cover, contain, or stretch and set background_opacity, background_blur, and background_tint. A structured shadow accepts color, opacity, dx, dy, blur, and spread. Portrait clean_lower_edge trims detached lower specks. Logo trim=false preserves the full canvas and padding adds a transparent border independently.
-- **Color and encoding.** Adjust.lighten adds a fraction of full brightness to each RGB channel. The [photo](examples/photo.v1.json), [detail](examples/detail.v1.json), and [denoise](examples/denoise.v1.json) recipes illustrate enhancement. Explicit output.format=auto resolves based on final transparency. WebP accepts lossless=true. Existing recipes default to PNG.
-
-[HTTP API reference](docs/api.md) · [Operations and scaling](docs/operations.md) · [Release notes, verification, and rollback](docs/release-notes.md) · [Measured performance](bench/README.md) · [Portrait comparison](bench/quality-report.md) · [Migrating from the original service](docs/parity.md) · [Generated client smoke test](scripts/sdk-smoke/client.ts) · [Third-party notices](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+- [Using PixMeld](docs/usage.md): tasks and recipes, every recipe operation, jobs, API keys and rendering controls.
+- [Image endpoints](docs/image-endpoints.md): each named task with an example.
+- [HTTP API reference](docs/api.md) and [openapi.json](docs/openapi.json).
+- [Deployment guide](deploy/README.md): local install, the HTTPS server with API keys, models, upgrades and build verification.
+- [Operations and scaling](docs/operations.md), [release notes, verification and rollback](docs/release-notes.md).
+- [Measured performance](bench/README.md) and the [portrait comparison](bench/quality-report.md).
+- [Migrating from the original service](docs/parity.md), [generated client smoke test](scripts/sdk-smoke/client.ts).
+- [Contributing](CONTRIBUTING.md), [security](SECURITY.md) and [third-party notices](THIRD_PARTY.md).
 
 Copyright © 2026 Teemu Arina. PixMeld is licensed under [AGPL-3.0-only](LICENSE). Set `PIXMELD_SOURCE_URL` to a downloadable corresponding-source location for the exact revision you operate, accessible to your network users. The service exposes the location at `/source`.

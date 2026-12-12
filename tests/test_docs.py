@@ -30,7 +30,9 @@ def test_endpoint_option_examples_validate(slug, options):
     TASK_MAP[slug].options.model_validate_json(options)
 
 
-@pytest.mark.parametrize("doc", ["README.md", "docs/image-endpoints.md"])
+@pytest.mark.parametrize(
+    "doc", ["README.md", "docs/usage.md", "docs/image-endpoints.md"]
+)
 def test_json_snippets_validate(doc):
     blocks = re.findall(r"```json\n(.*?)```", (ROOT / doc).read_text(), re.S)
     assert blocks
@@ -53,7 +55,9 @@ def test_api_reference_is_current():
         )
 
 
-@pytest.mark.parametrize("doc", ["README.md", "docs/image-endpoints.md", "docs/api.md"])
+@pytest.mark.parametrize(
+    "doc", ["README.md", "docs/usage.md", "docs/image-endpoints.md", "docs/api.md"]
+)
 def test_curl_examples_send_valid_json(doc):
     blocks = re.findall(r"```sh\n(.*?)```", (ROOT / doc).read_text(), re.S)
     commands = [c for block in blocks for c in block.split("curl ")[1:]]

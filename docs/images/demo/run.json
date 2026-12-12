@@ -1,0 +1,71 @@
+{
+  "requests": [
+    {
+      "image": "speaker-cafe",
+      "recipe": "speaker-card",
+      "seconds": 2.805
+    },
+    {
+      "image": "speaker-selfie",
+      "recipe": "speaker-card",
+      "seconds": 1.594
+    },
+    {
+      "image": "speaker-stage",
+      "recipe": "speaker-card",
+      "seconds": 1.37
+    },
+    {
+      "image": "speaker-studio",
+      "recipe": "speaker-card",
+      "seconds": 1.381
+    },
+    {
+      "image": "logo-email",
+      "recipe": "sponsor-light",
+      "seconds": 0.122
+    },
+    {
+      "image": "logo-email",
+      "recipe": "sponsor-dark",
+      "seconds": 0.096
+    },
+    {
+      "image": "logo-flyer",
+      "recipe": "sponsor-light",
+      "seconds": 0.121
+    },
+    {
+      "image": "logo-flyer",
+      "recipe": "sponsor-dark",
+      "seconds": 0.124
+    },
+    {
+      "image": "logo-screenshot",
+      "recipe": "sponsor-light",
+      "seconds": 0.077
+    },
+    {
+      "image": "logo-screenshot",
+      "recipe": "sponsor-dark",
+      "seconds": 0.092
+    },
+    {
+      "image": "logo-stamp",
+      "recipe": "sponsor-light",
+      "seconds": 0.121
+    },
+    {
+      "image": "logo-stamp",
+      "recipe": "sponsor-dark",
+      "seconds": 0.121
+    }
+  ],
+  "total_seconds": 8.02,
+  "peak_process_tree_rss_mib": 1596,
+  "cpu": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+  "cpu_count": 16,
+  "memory_gib": 32,
+  "system": "Darwin 24.6.0",
+  "python": "3.11.15"
+}

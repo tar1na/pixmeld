@@ -1,0 +1,1 @@
+{"version":1,"operations":[{"op":"logo.v1","color":"#1f2328","cutout":{"tolerance":110}},{"op":"canvas","width":480,"height":240,"margin":48,"background":"#ffffff"}],"output":{"format":"png"}}
