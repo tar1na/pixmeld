@@ -4,6 +4,8 @@
 
 Remove backgrounds, prepare logos, generate branded portraits, enhance photos and process images through a simple HTTP API. Combine operations into reusable JSON recipes. No GPU required. No per-image fees. No external image processing services: after a one-time model download, background removal runs entirely on your server.
 
+Speaker photos stay real photos. PixMeld cuts out and adjusts the original pixels instead of redrawing the image with a generative model, so the results have no AI-image fingerprints, such as invisible watermarks or a synthetic look, and cost no tokens.
+
 PixMeld runs as one Docker container on a Linux x86-64 server.
 
 ## See it work
