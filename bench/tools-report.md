@@ -20,6 +20,10 @@ The inputs and reference masks are the [portrait corpus](corpus/README.md), scor
 
 rembg's default u2net and PixMeld's quality profile use the same model file and input convention, and they produced the same masks. On these three people, rembg's isnet-general-use and birefnet-portrait traced the outlines more closely than PixMeld's portrait model, at about 5 and 54 times its time per photo. PixMeld's portrait model was the most accurate of the models that ran in under a second. With four reference images this is a regression check, not a ranking across all photographs.
 
+### Licenses of the stronger models
+
+The two rembg models that beat PixMeld's portrait model are not used in PixMeld because their weights lack a clear license for commercial use. IS-Net's repository (xuebinqin/DIS) applies Apache-2.0 to its "code and evaluation metric"; the `isnet-general-use` weights have no license of their own and were trained on the DIS5K dataset, whose terms of use allow only "non-commercial use in research or educational purpose" and forbid commercial use "even after copying, editing, processing or any operations of this database". BiRefNet's code is MIT; its portrait model was trained on the P3M-10k and humans datasets, whose terms were not reviewed here. rembg's MIT license covers its own code, not the weight files it downloads. PixMeld's models are u2netp and u2net, from the Apache-2.0 U²-Net project, and MODNet, whose repository releases its code and models under Apache-2.0.
+
 ## Logos
 
 Logos need exact transparency, so they were generated: five logos drawn with Pillow at four times the size and reduced, giving true soft edges, alpha and colors. They are a one-color mark with text, a two-color mark, hairlines and small text, a gradient with a soft drop shadow, and a pale logo. Each was placed on solid white, cream, gray, navy and red where readable, and saved as PNG, JPEG at quality 85 and JPEG at quality 60 with noise. Each was also placed on two simulated paper scans with grain and uneven light. That makes 76 images of 1000 × 600.

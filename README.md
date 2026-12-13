@@ -347,7 +347,7 @@ I ran PixMeld against rembg 2.0.92, bgone 0.6.0 and pixel on the same inputs, ea
 | rembg isnet-general-use | .994 | .971 | 3.35 s | 179 MB |
 | rembg birefnet-portrait | .995 | .990 | 37 s | 973 MB |
 
-rembg's two largest models traced the people more closely, at about 5 and 54 times the time per photo. PixMeld's portrait model was the most accurate of the models that took under a second.
+rembg's two largest models traced the people more closely, at about 5 and 54 times the time per photo. PixMeld's portrait model was the most accurate of the models that took under a second. PixMeld doesn't use those two, because their weights lack a clear license for commercial use; the report explains why.
 
 | Logos | IoU | Edge error | Halo on a new background | Logo lost | Time per logo |
 |---|---:|---:|---:|---:|---:|
