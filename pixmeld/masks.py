@@ -28,6 +28,10 @@ def model(profile):
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = cfg.integer("NATIVE_THREADS", 1)
     opts.inter_op_num_threads = 1
+    # Without the arena, memory returns after each image instead of staying at the
+    # largest image's peak in the long-lived model worker; speed is the same.
+    opts.enable_cpu_mem_arena = False
+    opts.enable_mem_pattern = False
     _session = None
     _profile = profile
     _session = ort.InferenceSession(
@@ -55,6 +59,8 @@ def _sam_sessions():
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = cfg.integer("NATIVE_THREADS", 1)
         opts.inter_op_num_threads = 1
+        opts.enable_cpu_mem_arena = False
+        opts.enable_mem_pattern = False
         paths = [str(path) for path, *_ in cfg.model_files("precise")]
         decoder = next(p for p in paths if p.endswith("_decoder.onnx"))
         _sam = tuple(
@@ -189,7 +195,7 @@ def _closed_form(rgb, unknown, known):
     that touch an unknown pixel and solves for those pixels with the others fixed.
     """
     from scipy import ndimage, sparse
-    from scipy.sparse.linalg import spsolve
+    from scipy.sparse.linalg import splu
 
     h, w, _ = rgb.shape
     centers = ndimage.binary_dilation(unknown, np.ones((3, 3), bool))
@@ -198,22 +204,45 @@ def _closed_form(rgb, unknown, known):
     cy, cx = np.nonzero(centers)
     offsets = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
     index = np.stack([(cy + dy) * w + (cx + dx) for dy, dx in offsets], axis=1)
-    window = rgb.reshape(-1, 3)[index]
-    diff = window - window.mean(axis=1, keepdims=True)
-    cov = diff.transpose(0, 2, 1) @ diff / 9 + np.eye(3) * (1e-7 / 9)
-    weights = (1 + (diff @ np.linalg.inv(cov)) @ diff.transpose(0, 2, 1)) / 9
     # Number only the pixels these windows touch.
     pixels, local = np.unique(index, return_inverse=True)
     local = local.reshape(index.shape).astype("int32")
     n = len(pixels)
-    rows = np.repeat(local, 9, axis=1).ravel()
-    cols = np.tile(local, (1, 9)).ravel()
-    W = sparse.coo_matrix((weights.ravel(), (rows, cols)), shape=(n, n)).tocsr()
+    flat = rgb.reshape(-1, 3)
+    parts = []
+    # In chunks, so the 9 x 9 weights of every window never exist at once; each
+    # chunk is summed down to its distinct pixel pairs before the next one.
+    for start in range(0, len(index), 16384):
+        part = slice(start, start + 16384)
+        window = flat[index[part]]
+        diff = window - window.mean(axis=1, keepdims=True)
+        cov = diff.transpose(0, 2, 1) @ diff / 9 + np.eye(3) * (1e-7 / 9)
+        weights = (1 + (diff @ np.linalg.inv(cov)) @ diff.transpose(0, 2, 1)) / 9
+        rows = np.repeat(local[part], 9, axis=1).ravel()
+        cols = np.tile(local[part], (1, 9)).ravel()
+        chunk = sparse.coo_matrix((weights.ravel(), (rows, cols)), shape=(n, n))
+        parts.append(chunk.tocsr().tocoo())
+    W = sparse.coo_matrix(
+        (
+            np.concatenate([c.data for c in parts]),
+            (
+                np.concatenate([c.row for c in parts]),
+                np.concatenate([c.col for c in parts]),
+            ),
+        ),
+        shape=(n, n),
+    ).tocsr()
     L = (sparse.diags(np.asarray(W.sum(axis=1)).ravel()) - W).tocsr()
     is_unknown = unknown.ravel()[pixels]
     u, k = np.flatnonzero(is_unknown), np.flatnonzero(~is_unknown)
     b = -L[u][:, k] @ known.ravel()[pixels[k]]
-    alpha = np.clip(spsolve(L[u][:, u].tocsc(), b), 0, 1)
+    # The system is symmetric: SuperLU's symmetric mode solves it about 3x faster.
+    solver = splu(
+        L[u][:, u].tocsc(),
+        permc_spec="MMD_AT_PLUS_A",
+        options={"SymmetricMode": True},
+    )
+    alpha = np.clip(solver.solve(b), 0, 1)
     # Unknown pixels come in the same order as np.flatnonzero(unknown).
     return alpha
 
