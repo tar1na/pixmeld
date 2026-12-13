@@ -616,12 +616,15 @@ wheels = [
 
 [[package]]
 name = "pixmeld"
-version = "0.3.2"
+version = "0.3.3"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },
     { name = "fastapi" },
+    { name = "mcp" },
     { name = "numpy" },
+    { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'darwin'" },
+    { name = "onnxruntime", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
     { name = "pillow" },
     { name = "psutil" },
     { name = "pymupdf" },
@@ -653,8 +656,10 @@ dev = [
 requires-dist = [
     { name = "certifi" },
     { name = "fastapi", specifier = ">=0.116" },
+    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3,<3" },
     { name = "numpy", specifier = ">=2.0" },
+    { name = "onnxruntime", marker = "python_full_version < '3.14' or platform_machine != 'x86_64' or sys_platform != 'darwin'", specifier = ">=1.20" },
     { name = "onnxruntime", marker = "extra == 'ai'", specifier = ">=1.20" },
     { name = "pillow", specifier = ">=11" },
     { name = "psutil", specifier = ">=6" },

@@ -1,8 +1,16 @@
-# PixMeld 0.3.2
+# PixMeld 0.3.3
 
-This release lets AI agents use PixMeld without a server and adds Windows. `pixmeld mcp --local` runs the image engine inside the MCP process for Claude, Codex, Grok Build and other MCP clients, and PixMeld now installs and runs on Windows as well as macOS and Linux with `uv tool install "pixmeld[ai,mcp]"`, no Docker needed. The HTTP API, recipes and on-disk data are unchanged from 0.3.0. Version 0.3.1 was tagged but never published: its release checks stopped before any image or package was built, because the upgrade rehearsal expected optional models that CI does not fetch.
+This release makes PixMeld one install for AI agents and lists it in MCP directories. AI cutouts and the MCP server are now part of the default install, so `uv tool install pixmeld` or `uvx pixmeld mcp --local` is all an agent needs. The HTTP API, recipes and on-disk data are unchanged from 0.3.0.
+
+## Changes in 0.3.3
+
+- onnxruntime and the MCP SDK are default dependencies, so `pixmeld` installs with AI cutouts and `pixmeld mcp` without extras. The `ai` and `mcp` extras still exist, so `pixmeld[ai,mcp]` keeps working. onnxruntime has no wheel for Intel Macs on Python 3.14, so it is left out there; use Python 3.12 or 3.13 for AI cutouts on an Intel Mac.
+- PixMeld is published to the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.tar1na/pixmeld` on each release, from `server.json`.
+- A Claude Code plugin runs PixMeld's MCP server in local mode with `uvx`: `/plugin marketplace add tar1na/pixmeld`, then `/plugin install pixmeld@pixmeld`. The repository also has a `glama.json` for its Glama listing.
 
 ## Changes in 0.3.2
+
+PixMeld 0.3.2 lets AI agents use PixMeld without a server and adds Windows. `pixmeld mcp --local` runs the image engine inside the MCP process for Claude, Codex, Grok Build and other MCP clients, and PixMeld now installs and runs on Windows as well as macOS and Linux with `uv tool install "pixmeld[ai,mcp]"`, no Docker needed. The HTTP API, recipes and on-disk data are unchanged from 0.3.0. Version 0.3.1 was tagged but never published: its release checks stopped before any image or package was built, because the upgrade rehearsal expected optional models that CI does not fetch.
 
 - `pixmeld mcp --local` lets Claude, Codex, Grok Build and other MCP clients use PixMeld without a server: it runs the image engine in the MCP process, downloads each model the first time a task needs it to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checks it against its pinned SHA-256. Calls run one at a time, and download progress goes to stderr so the MCP conversation stays clean.
 - PixMeld installs and runs on Windows without Docker: `uv tool install "pixmeld[ai,mcp]"`, then `pixmeld model fetch` and `pixmeld serve` or `pixmeld mcp --local`. Model downloads no longer rename a file that is still open, which Windows refused, and model files are verified by size and modification time on Windows, where a path and an open file report other fields differently. A new CI job checks these steps on Windows and macOS.

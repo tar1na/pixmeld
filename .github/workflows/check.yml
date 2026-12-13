@@ -92,10 +92,10 @@ jobs:
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Install PixMeld and fetch the default models
+      - name: Install PixMeld, with no extras, and fetch the default models
         shell: bash
         run: |
-          uv tool install --python 3.13 ".[ai,mcp]"
+          uv tool install --python 3.13 .
           pixmeld model fetch
       - name: Serve, cut out a product and a portrait, and use the MCP server
         shell: bash

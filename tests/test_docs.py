@@ -73,3 +73,15 @@ def test_curl_examples_send_valid_json(doc):
                 TASK_MAP[slug].options.model_validate_json(value)
             checked += 1
     assert checked or doc != "README.md"
+
+
+def test_mcp_registry_entry_matches_the_package():
+    import tomllib
+
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    server = json.loads((ROOT / "server.json").read_text())
+    assert server["version"] == version
+    assert [p["version"] for p in server["packages"]] == [version]
+    assert len(server["description"]) <= 100
+    # The registry checks that the PyPI README names the server.
+    assert f"<!-- mcp-name: {server['name']} -->" in (ROOT / "README.md").read_text()

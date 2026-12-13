@@ -2,6 +2,8 @@
 
 <p align="center"><strong>A self-hosted image API for edits you make over and over.</strong></p>
 
+<!-- mcp-name: io.github.tar1na/pixmeld -->
+
 <p align="center"><a href="https://pixmeld.net">pixmeld.net</a> · <a href="https://pixmeld.net/#try">Try it online</a></p>
 
 I organize conferences, and I’ve learned that “please send a headshot” leaves a lot of room for interpretation. One speaker sends a studio portrait. Another sends a photo from their last talk, microphone and all.
@@ -259,14 +261,14 @@ On a Mac or Linux, in Terminal:
 
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
+uv tool install --python 3.13 pixmeld
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
+uv tool install --python 3.13 pixmeld
 ```
 
 Open a new terminal so the `pixmeld` command is found. To use PixMeld from Claude, Codex or Grok Build, [connect your agent](#from-an-ai-agent-mcp); it needs no server. To run the HTTP server, fetch the default models once and start it:
@@ -276,7 +278,7 @@ pixmeld model fetch
 pixmeld serve
 ```
 
-The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location. `pipx install "pixmeld[ai,mcp]"` works too, with Python 3.12 to 3.14 (3.12 or 3.13 for AI cutouts on an Intel Mac). CI checks these steps on Windows and on macOS with Apple silicon.
+The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location. `pipx install pixmeld` works too, with Python 3.12 to 3.14 (3.12 or 3.13 for AI cutouts on an Intel Mac). CI checks these steps on Windows and on macOS with Apple silicon.
 
 ### From an AI agent (MCP)
 
@@ -286,6 +288,13 @@ Claude Code:
 
 ```sh
 claude mcp add pixmeld -- pixmeld mcp --local
+```
+
+Or add the PixMeld plugin, which needs only [uv](https://docs.astral.sh/uv/) and starts PixMeld with `uvx`:
+
+```
+/plugin marketplace add tar1na/pixmeld
+/plugin install pixmeld@pixmeld
 ```
 
 Codex:
@@ -307,7 +316,7 @@ For Claude Desktop and other apps configured with a JSON file, or to use a share
 The speaker recipe uses the portrait model that the quick start already fetched. With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
 
 ```sh
-base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.2
+base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.3
 mkdir -p speakers cards
 curl -fsSL "$base/examples/speaker-card.json" -o speaker-card.json
 curl -fsSL "$base/docs/images/demo/backdrop.jpg" -o backdrop.jpg

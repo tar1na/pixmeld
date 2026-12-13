@@ -1,6 +1,6 @@
 [project]
 name = "pixmeld"
-version = "0.3.2"
+version = "0.3.3"
 description = "Self-hosted image processing API with AI background removal, portraits, logo cleanup and JSON recipes"
 dynamic = ["readme"]
 requires-python = ">=3.12,<3.15"
@@ -34,8 +34,13 @@ dependencies = [
     "urllib3>=2.5",
     "psutil>=6",
     "scipy>=1.11,<2",
+    # AI cutouts and the MCP server are part of the default install, so `uvx pixmeld mcp --local`
+    # works as MCP directories launch it. onnxruntime has no wheel for Intel Macs on Python 3.14.
+    "onnxruntime>=1.20; sys_platform != 'darwin' or platform_machine != 'x86_64' or python_version < '3.14'",
+    "mcp>=2.3,<3",
 ]
 [project.optional-dependencies]
+# Kept so existing `pixmeld[ai,mcp]` install commands keep working.
 ai = ["onnxruntime>=1.20"]
 mcp = ["mcp>=2.3,<3"]
 [dependency-groups]

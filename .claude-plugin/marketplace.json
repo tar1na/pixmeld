@@ -1,0 +1,12 @@
+{
+  "name": "pixmeld",
+  "description": "PixMeld, a self-hosted image API, as a Claude Code plugin.",
+  "owner": { "name": "Teemu Arina" },
+  "plugins": [
+    {
+      "name": "pixmeld",
+      "source": "./plugin",
+      "description": "Remove backgrounds, clean up logos and frame portraits on your own machine, with JSON image recipes."
+    }
+  ]
+}

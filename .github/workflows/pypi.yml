@@ -38,3 +38,39 @@ jobs:
           sha256sum -c checked
           mv "$wheel" "$sdist" "$GITHUB_WORKSPACE/dist/"
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+  mcp-registry:
+    # Lists the release in the MCP Registry as io.github.tar1na/pixmeld. The registry
+    # checks that the PyPI README names the server, so this runs after the upload.
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLISHER: v1.8.21
+      PUBLISHER_SHA256: ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Install mcp-publisher and check it
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/publisher.tar.gz" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  $RUNNER_TEMP/publisher.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/publisher.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+      - name: Wait for the version on PyPI
+        run: |
+          version=${TAG#v}
+          test "$(jq -r .version server.json)" = "$version"
+          for i in $(seq 1 30); do
+            curl -sf "https://pypi.org/pypi/pixmeld/$version/json" > /dev/null && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Publish server.json
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish

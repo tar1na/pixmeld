@@ -13,14 +13,14 @@ It works in two ways:
 
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
+uv tool install --python 3.13 pixmeld
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
+uv tool install --python 3.13 pixmeld
 ```
 
 Open a new terminal afterwards so the `pixmeld` command is found. `uv tool dir --bin` prints the folder it is in, which desktop apps need below.
@@ -31,6 +31,13 @@ Open a new terminal afterwards so the `pixmeld` command is found. `uv tool dir -
 
 ```sh
 claude mcp add pixmeld -- pixmeld mcp --local
+```
+
+Or add the PixMeld plugin, which needs only [uv](https://docs.astral.sh/uv/) and starts PixMeld with `uvx`:
+
+```
+/plugin marketplace add tar1na/pixmeld
+/plugin install pixmeld@pixmeld
 ```
 
 ### Codex
@@ -83,7 +90,7 @@ codex mcp add pixmeld --env PIXMELD_URL=https://images.example.org --env PIXMELD
   -- pixmeld mcp
 ```
 
-In Grok Build's `~/.grok/config.toml`, and in JSON files, set the same two variables under `env`. `pixmeld mcp --url URL` also overrides `PIXMELD_URL`. Without installing anything, `uvx --from "pixmeld[mcp]" pixmeld mcp` runs the server mode from a fresh environment each time.
+In Grok Build's `~/.grok/config.toml`, and in JSON files, set the same two variables under `env`. `pixmeld mcp --url URL` also overrides `PIXMELD_URL`. Without installing anything, `uvx pixmeld mcp` runs the server mode from a fresh environment each time, and `uvx pixmeld mcp --local` the local mode (PixMeld 0.3.3 or later).
 
 ## Tools
 
