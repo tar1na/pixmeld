@@ -11,16 +11,24 @@ from . import config as cfg
 _lock = Lock()
 
 
+# Windows reports device, file index and change time differently through a path and
+# through an open file, so there only size and modification time are compared.
+WINDOWS = os.name == "nt"
+
+
 def _identity(st):
+    if WINDOWS:
+        return st.st_size, st.st_mtime_ns
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
 
 @lru_cache(maxsize=8)
 def _check(path, identity, digest, size):
-    if identity[2] != size:
-        return "size mismatch"
     with path.open("rb") as file:
-        if _identity(os.fstat(file.fileno())) != identity:
+        opened = os.fstat(file.fileno())
+        if opened.st_size != size:
+            return "size mismatch"
+        if _identity(opened) != identity:
             return "file changed during verification"
         actual = hashlib.file_digest(file, "sha256").hexdigest()
         if _identity(os.fstat(file.fileno())) != identity:

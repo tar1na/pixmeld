@@ -311,3 +311,36 @@ def test_precise_is_an_ai_cutout_option(monkeypatch):
         ).operations[0]
         masks.matte(img.copy(), step)
     assert calls == [1]
+
+
+def test_model_identity_on_windows_uses_fields_that_agree(monkeypatch):
+    from types import SimpleNamespace
+
+    from pixmeld import model_files
+
+    by_path = SimpleNamespace(
+        st_dev=1, st_ino=2, st_size=10, st_mtime_ns=5, st_ctime_ns=7
+    )
+    by_handle = SimpleNamespace(
+        st_dev=9, st_ino=0, st_size=10, st_mtime_ns=5, st_ctime_ns=8
+    )
+    monkeypatch.setattr(model_files, "WINDOWS", True)
+    assert model_files._identity(by_path) == model_files._identity(by_handle)
+    monkeypatch.setattr(model_files, "WINDOWS", False)
+    assert model_files._identity(by_path) != model_files._identity(by_handle)
+
+
+def test_model_check_works_with_the_windows_identity(tmp_path, monkeypatch):
+    from pixmeld import model_files
+
+    data = b"model bytes"
+    monkeypatch.setenv("U2NET_HOME", str(tmp_path))
+    monkeypatch.setitem(
+        config.MODELS, "fast", ("u2netp", hashlib.sha256(data).hexdigest(), len(data))
+    )
+    monkeypatch.setattr(model_files, "WINDOWS", True)
+    model_files._check.cache_clear()
+    (tmp_path / "u2netp.onnx").write_bytes(data)
+    assert model_files.inspect_model("fast")["verified"]
+    (tmp_path / "u2netp.onnx").write_bytes(b"x")
+    assert model_files.inspect_model("fast")["problem"] == "size mismatch"
