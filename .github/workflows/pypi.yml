@@ -41,6 +41,8 @@ jobs:
   mcp-registry:
     # Lists the release in the MCP Registry as io.github.tar1na/pixmeld. The registry
     # checks that the PyPI README names the server, so this runs after the upload.
+    # If it fails, use "Re-run failed jobs" on the same run: a manual run stops at the
+    # PyPI upload, which refuses a version that already exists.
     needs: pypi
     runs-on: ubuntu-latest
     permissions:
