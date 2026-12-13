@@ -4,11 +4,18 @@
 sends it to a PixMeld server over HTTP and writes the result to a local path, so
 the server can run on this machine or elsewhere. PIXMELD_URL sets the server
 (default http://127.0.0.1:8000) and PIXMELD_API_KEY its bearer key.
+
+`pixmeld mcp --local` needs no server: it runs PixMeld's engine in this process.
+Models are kept in ~/.pixmeld/models (or under PIXMELD_DATA) and are downloaded,
+checked against their pinned SHA-256, the first time a tool needs them.
 """
 
+import contextlib
 import io
 import json
 import os
+import sys
+import threading
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -18,8 +25,9 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from PIL import Image as Picture
-from pydantic import Field
+from pydantic import Field, ValidationError
 
+from . import config as cfg
 from .endpoints import TASKS
 from .recipe import Output, Recipe
 
@@ -47,13 +55,13 @@ Preview = Annotated[
     bool, Field(description="Also return a small preview of the result")
 ]
 
-INSTRUCTIONS = """PixMeld processes images on a PixMeld server: background removal,
+INSTRUCTIONS = """PixMeld processes images: background removal,
 portraits on a color or background image, logo cleanup, resizing, cropping, effects
 and multi-step JSON recipes. Tools take local file paths and write the result to a
 local file; prefer absolute paths. Use run_task for one operation and render for a
-recipe of several. AI tasks (remove-background, portrait, enhance) need a model on
-the server; server_status shows which models are ready. Call recipe_schema for the
-full set of operations and options."""
+recipe of several. AI tasks (remove-background, portrait, enhance) need a model;
+server_status shows which models are ready. Call recipe_schema for the full set of
+operations and options."""
 
 
 class Http:
@@ -83,6 +91,79 @@ class Http:
                 detail = r.data[:300].decode(errors="replace")
             raise ToolError(f"PixMeld returned {r.status}: {detail}")
         return r.headers.get("content-type", ""), r.data
+
+
+class Local:
+    """Runs PixMeld's engine in this process, answering the same requests as Http."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+
+    def request(self, method, path, fields=None):
+        # The engine loads only here, so `pixmeld mcp` with a server stays light.
+        from .engine import BadImage, render_result
+        from .model_files import inspect_model
+        from .pixels import ModelUnavailable
+
+        if path == "/ready":
+            models = {p: inspect_model(p)["verified"] for p in cfg.MODELS}
+            body = {"ready": True, "mode": "local", "models": models}
+            body["note"] = "missing models are downloaded the first time they are used"
+            return "application/json", json.dumps(body).encode()
+        if path == "/v1/recipe-schema":
+            return "application/json", json.dumps(Recipe.model_json_schema()).encode()
+        fields = fields or {}
+        try:
+            recipe = self.recipe(path, fields)
+        except ValidationError as e:
+            raise ToolError(f"invalid request: {e.errors()[0]['msg']}") from e
+        data = fields["file"][1]
+        background = fields["background"][1] if "background" in fields else None
+        if any(len(b) > cfg.MAX_BYTES for b in (data, background) if b):
+            raise ToolError("image exceeds byte limit")
+        with self.lock:
+            self.provide(recipe)
+            try:
+                result = render_result(data, recipe, background)
+            except (BadImage, ModelUnavailable) as e:
+                raise ToolError(str(e)) from e
+        return "image/" + result.format, result.data
+
+    @staticmethod
+    def recipe(path, fields):
+        if path == "/v1/render":
+            return Recipe.model_validate_json(fields["recipe"])
+        task = {t.slug: t for t in TASKS}[path.removeprefix("/v1/images/")]
+        if "options" not in fields and task.required:
+            raise ToolError(f"{task.slug} requires options; see recipe_schema")
+        return Recipe(
+            operations=[task.options.model_validate_json(fields.get("options", "{}"))],
+            output=Output.model_validate_json(fields.get("output", "{}")),
+        )
+
+    @staticmethod
+    def provide(recipe):
+        """Download, once, the models this recipe needs."""
+        from .cli import fetch_model
+        from .model_files import inspect_model
+        from .recipe import Cutout
+
+        needed = set()
+        for step in recipe.steps():
+            if isinstance(step, Cutout) and step.method in ("ai", "adaptive"):
+                needed.add(step.model)
+                if step.precise:
+                    needed.add("precise")
+        for profile in sorted(needed):
+            if not inspect_model(profile)["verified"]:
+                # stdout carries the MCP conversation, so progress goes to stderr.
+                with contextlib.redirect_stdout(sys.stderr):
+                    try:
+                        fetch_model(profile)
+                    except (OSError, RuntimeError) as e:
+                        raise ToolError(
+                            f"could not download the {profile} model: {e}"
+                        ) from e
 
 
 def read(path, name):
@@ -150,7 +231,7 @@ def deliver(file, kind, data, preview):
     return content
 
 
-def build(http: Http) -> MCPServer:
+def build(http: Http | Local) -> MCPServer:
     server = MCPServer(
         "pixmeld",
         instructions=INSTRUCTIONS,
@@ -234,6 +315,11 @@ def build(http: Http) -> MCPServer:
     return server
 
 
-def main(url=None):
+def main(url=None, local=False):
+    if local:
+        # Agents start this in any folder, so models live in one place per user.
+        os.environ.setdefault("PIXMELD_DATA", str(Path.home() / ".pixmeld"))
+        build(Local()).run()
+        return
     url = url or os.environ.get("PIXMELD_URL", "http://127.0.0.1:8000")
     build(Http(url, os.environ.get("PIXMELD_API_KEY"))).run()

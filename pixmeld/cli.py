@@ -14,9 +14,10 @@ def fetch_model(profile="fast"):
 
 def _download(url, path, digest, size):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        name = f.name
-        try:
+    f = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    name = f.name
+    try:
+        with f:
             sha = hashlib.sha256()
             with urllib.request.urlopen(url, timeout=60) as response:
                 while chunk := response.read(1024**2):
@@ -26,11 +27,11 @@ def _download(url, path, digest, size):
                     f.write(chunk)
             if f.tell() != size or sha.hexdigest() != digest:
                 raise RuntimeError("model digest mismatch")
-            f.flush()
-            os.replace(name, path)
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+        # Closed first: Windows cannot rename or delete a file that is still open.
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
     print(path)
 
 
@@ -61,6 +62,12 @@ def main():
     agent.add_argument(
         "--url", help="PixMeld server URL (default: PIXMELD_URL or localhost:8000)"
     )
+    agent.add_argument(
+        "--local",
+        action="store_true",
+        help="process images in this process, without a server; models are kept in "
+        "~/.pixmeld/models (or PIXMELD_DATA) and downloaded on first use",
+    )
     args = parser.parse_args()
     if args.command == "mcp":
         try:
@@ -70,7 +77,9 @@ def main():
                 1,
                 f'pixmeld mcp needs the mcp extra: pip install "pixmeld[mcp]" ({exc})\n',
             )
-        serve_mcp(args.url)
+        if args.local and args.url:
+            parser.exit(2, "pixmeld mcp: use --local or --url, not both\n")
+        serve_mcp(args.url, local=args.local)
         return
     if args.command == "preflight":
         from .preflight import DeploymentError, check

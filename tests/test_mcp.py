@@ -86,7 +86,7 @@ def test_tools_write_results_in_the_format_of_the_path(tmp_path, monkeypatch):
         preview = result.content[1]
         assert preview.type == "image" and preview.mime_type == "image/png"
 
-        out = tmp_path / "flipped.jpg"
+        out = tmp_path / "tiny.jpg"
         recipe = {"operations": [{"op": "flip", "axis": "horizontal"}]}
         result = call(
             server,
@@ -183,3 +183,87 @@ def test_unreachable_server_says_how_to_start_one(tmp_path):
     result = call(server, "server_status", {})
     assert result.is_error
     assert "pixmeld serve" in result.content[0].text
+
+
+def test_local_mode_needs_no_server(tmp_path, monkeypatch):
+    from pixmeld.mcp_server import Local
+
+    monkeypatch.setenv("PIXMELD_DATA", str(tmp_path / "data"))
+    source = photo(tmp_path / "in.png")
+    server = build(Local())
+    status = json.loads(call(server, "server_status", {}).content[0].text)
+    assert status["mode"] == "local" and set(status["models"]) >= {"fast", "portrait"}
+    out = tmp_path / "small.webp"
+    result = call(
+        server,
+        "run_task",
+        {
+            "task": "resize",
+            "input_path": source,
+            "output_path": str(out),
+            "options": {"width": 20},
+        },
+    )
+    assert not result.is_error
+    assert Image.open(out).format == "WEBP" and Image.open(out).size == (20, 10)
+    recipe = {"operations": [{"op": "resize", "width": 10}]}
+    out = tmp_path / "tiny.jpg"
+    result = call(
+        server,
+        "render",
+        {"input_path": source, "output_path": str(out), "recipe": recipe},
+    )
+    assert not result.is_error and Image.open(out).format == "JPEG"
+    # Options are checked as the HTTP API checks them.
+    for options in (None, {"width": -1}):
+        arguments = {"task": "resize", "input_path": source}
+        arguments["output_path"] = str(tmp_path / f"bad-{options is None}.png")
+        if options is not None:
+            arguments["options"] = options
+        assert call(server, "run_task", arguments).is_error
+
+
+def test_local_mode_downloads_missing_models_once_without_using_stdout(
+    monkeypatch, capsys
+):
+    from pixmeld import cli, model_files
+    from pixmeld.mcp_server import Local
+    from pixmeld.recipe import Recipe
+
+    have = set()
+    monkeypatch.setattr(model_files, "inspect_model", lambda p: {"verified": p in have})
+
+    def fetch(profile):
+        print("downloaded", profile)
+        have.add(profile)
+
+    monkeypatch.setattr(cli, "fetch_model", fetch)
+    portrait = Recipe.model_validate(
+        {
+            "operations": [
+                {"op": "portrait.v1", "cutout": {"method": "ai", "precise": True}}
+            ]
+        }
+    )
+    Local.provide(portrait)
+    Local.provide(portrait)
+    assert have == {"portrait", "precise"}
+    out = capsys.readouterr()
+    assert out.out == "" and out.err.count("downloaded") == 2
+    # Operations without an AI cutout fetch nothing.
+    Local.provide(Recipe.model_validate({"operations": [{"op": "flip"}]}))
+    assert have == {"portrait", "precise"}
+
+
+def test_local_and_url_are_exclusive(monkeypatch, capsys):
+    import sys
+
+    import pytest
+
+    from pixmeld import cli
+
+    monkeypatch.setattr(sys, "argv", ["pixmeld", "mcp", "--local", "--url", "http://x"])
+    with pytest.raises(SystemExit) as stop:
+        cli.main()
+    assert stop.value.code == 2
+    assert "not both" in capsys.readouterr().err
