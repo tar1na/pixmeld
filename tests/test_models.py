@@ -194,3 +194,28 @@ def test_ai_cutouts_refine_edges_unless_turned_off(monkeypatch):
         masks.matte(img.copy(), step)
     # Only the default cutout was refined.
     assert calls == [(20, 10)]
+
+
+def test_refine_edges_bounds_the_band(monkeypatch):
+    monkeypatch.setattr(masks, "REFINE_UNKNOWN", 10_000)
+    solved = []
+    real = masks._closed_form
+
+    def spy(rgb, unknown, known):
+        solved.append(int(unknown.sum()))
+        return real(rgb, unknown, known)
+
+    monkeypatch.setattr(masks, "_closed_form", spy)
+    # One long edge: refined at a smaller size so the band fits the cap.
+    truth = soft_disk((1000, 1000), 400, (500, 500))
+    photo = Image.fromarray((np.stack([truth * 200] * 3, -1) + 30).astype("uint8"))
+    mask = Image.fromarray(
+        (soft_disk((1000, 1000), 404, (500, 500)) * 255).astype("uint8")
+    )
+    assert masks.refine_edges(photo, mask).size == (1000, 1000)
+    assert solved and max(solved) <= 10_000
+    # Nearly all edge, even when smaller: the mask is left as it is.
+    y, x = np.mgrid[0:300, 0:400]
+    board = Image.fromarray((((x // 20) + (y // 20)) % 2 * 255).astype("uint8"))
+    assert masks.refine_edges(board.convert("RGB"), board) is board
+    assert max(solved) <= 10_000

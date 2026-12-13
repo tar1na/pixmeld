@@ -104,6 +104,9 @@ def predict_mask(img, profile="fast"):
 REFINE_PIXELS = 1_500_000
 # Half-width of the band around the model's edge, as a share of the long side.
 REFINE_BAND = 0.005
+# Most band pixels solved at once. Memory and solve time grow with the band, not
+# the photo, so a mask with many edges is refined smaller, or left as it is.
+REFINE_UNKNOWN = 100_000
 
 
 def _closed_form(rgb, unknown, known):
@@ -129,7 +132,7 @@ def _closed_form(rgb, unknown, known):
     weights = (1 + (diff @ np.linalg.inv(cov)) @ diff.transpose(0, 2, 1)) / 9
     # Number only the pixels these windows touch.
     pixels, local = np.unique(index, return_inverse=True)
-    local = local.reshape(index.shape)
+    local = local.reshape(index.shape).astype("int32")
     n = len(pixels)
     rows = np.repeat(local, 9, axis=1).ravel()
     cols = np.tile(local, (1, 9)).ravel()
@@ -143,29 +146,39 @@ def _closed_form(rgb, unknown, known):
     return alpha
 
 
-def refine_edges(img, mask):
-    """Re-estimate alpha in a narrow band around the mask's edge from the photo."""
+def _band(photo, mask, size):
     from scipy import ndimage
 
-    w, h = img.size
-    scale = min(1.0, (REFINE_PIXELS / (w * h)) ** 0.5)
-    small = (max(1, round(w * scale)), max(1, round(h * scale)))
-    photo = img.convert("RGB")
-    work = mask
-    if scale < 1:
-        photo = photo.resize(small, Image.Resampling.BILINEAR)
-        work = mask.resize(small, Image.Resampling.BILINEAR)
-    m = np.asarray(work, dtype="float64") / 255
-    r = max(2, round(REFINE_BAND * max(small)))
+    if size != photo.size:
+        photo = photo.resize(size, Image.Resampling.BILINEAR)
+        mask = mask.resize(size, Image.Resampling.BILINEAR)
+    m = np.asarray(mask, dtype="float64") / 255
+    r = max(2, round(REFINE_BAND * max(size)))
     square = np.ones((2 * r + 1, 2 * r + 1), bool)
     fg = ndimage.binary_erosion(m >= 0.5, square)
     bg = ndimage.binary_erosion(m < 0.5, square)
-    unknown = ~(fg | bg)
-    if not unknown.any() or not fg.any() or not bg.any():
+    return photo, fg, bg, ~(fg | bg)
+
+
+def refine_edges(img, mask):
+    """Re-estimate alpha in a narrow band around the mask's edge from the photo."""
+    w, h = img.size
+    scale = min(1.0, (REFINE_PIXELS / (w * h)) ** 0.5)
+    for _ in range(3):
+        small = (max(1, round(w * scale)), max(1, round(h * scale)))
+        photo, fg, bg, unknown = _band(img.convert("RGB"), mask, small)
+        count = int(unknown.sum())
+        if count <= REFINE_UNKNOWN:
+            break
+        # The band's area shrinks with the square of the size.
+        scale *= 0.95 * (REFINE_UNKNOWN / count) ** 0.5
+    else:
+        return mask
+    if not count or not fg.any() or not bg.any():
         return mask
     ys, xs = np.nonzero(unknown)
-    y0, y1 = max(ys.min() - 2, 0), min(ys.max() + 3, m.shape[0])
-    x0, x1 = max(xs.min() - 2, 0), min(xs.max() + 3, m.shape[1])
+    y0, y1 = max(ys.min() - 2, 0), min(ys.max() + 3, fg.shape[0])
+    x0, x1 = max(xs.min() - 2, 0), min(xs.max() + 3, fg.shape[1])
     # The crop keeps two known pixels around the band, except at the photo's own
     # edge, where only windows inside the photo count, as in pymatting.
     crop = np.asarray(photo, dtype="float64")[y0:y1, x0:x1] / 255
@@ -175,7 +188,7 @@ def refine_edges(img, mask):
     refined = fg.astype("float64")
     refined[y0:y1, x0:x1] = solved
     result = Image.fromarray((refined * 255).round().astype("uint8"))
-    if scale == 1:
+    if result.size == img.size:
         return result
     # Enlarge the refined band and keep the original mask everywhere else.
     big = np.asarray(result.resize(img.size, Image.Resampling.BILINEAR))
