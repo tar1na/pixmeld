@@ -51,6 +51,31 @@ def test_logo_alpha_holes_and_padding():
     assert out.getpixel((0, 0))[-1] == 0
 
 
+def test_chroma_edge_alpha_and_color():
+    # A navy bar on white whose left edge column is a half-and-half blend.
+    navy = (20, 40, 90)
+    im = Image.new("RGB", (40, 20), "white")
+    ImageDraw.Draw(im).rectangle((10, 0, 29, 19), fill=navy)
+    for y in range(20):
+        im.putpixel((9, y), tuple(round((c + 255) / 2) for c in navy))
+    out = output(blob(im), [{"op": "cutout", "method": "chroma"}])
+    assert out.getpixel((20, 10)) == (*navy, 255)
+    assert out.getpixel((2, 10))[-1] == 0
+    *rgb, alpha = out.getpixel((9, 10))
+    assert tuple(rgb) == navy and abs(alpha - 127) <= 2
+
+
+def test_chroma_keeps_a_seam_between_two_colors_opaque():
+    im = Image.new("RGB", (60, 40), "white")
+    d = ImageDraw.Draw(im)
+    d.rectangle((10, 5, 29, 34), fill=(20, 140, 140))
+    d.rectangle((30, 5, 49, 34), fill=(240, 140, 40))
+    for y in range(5, 35):
+        im.putpixel((30, y), (130, 140, 90))  # where the two colors blend
+    out = output(blob(im), [{"op": "cutout", "method": "chroma"}])
+    assert out.getpixel((30, 20)) == (130, 140, 90, 255)
+
+
 def test_portrait_background_and_mirror():
     im = Image.new("RGBA", (30, 40), "red")
     ImageDraw.Draw(im).rectangle((0, 0, 14, 39), fill="blue")

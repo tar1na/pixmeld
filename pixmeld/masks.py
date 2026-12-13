@@ -98,13 +98,66 @@ def clean_bounds(alpha, clean_lower_edge, region="all"):
     return box
 
 
+EDGE_RADIUS = 2
+
+
 def chroma(img, bg, tolerance):
+    """Alpha from each pixel's distance to the background color.
+
+    On the outer edge, where a pixel touches the background, an anti-aliased pixel
+    is a blend of the background and a nearby foreground color. Its alpha is its
+    position between the two, and its color is that foreground color. Returns the
+    mask and those edge pixels as (rows, columns, colors), or None.
+    """
     rgb = np.asarray(img)[:, :, :3]
-    diff = rgb.astype("float32") - np.asarray(bg, dtype="float32")
+    key = np.asarray(bg, dtype="float32")
+    diff = rgb.astype("float32")
+    diff -= key
     distance = np.sqrt(np.einsum("ijk,ijk->ij", diff, diff))
-    return Image.fromarray(
-        (np.clip((distance - tolerance) / tolerance, 0, 1) * 255).astype("uint8")
+    del diff
+    alpha = np.clip((distance - tolerance) / tolerance, 0, 1)
+
+    def near(flags):
+        # Square dilation by EDGE_RADIUS, as separable shifted ORs.
+        out = flags.copy()
+        for s in range(1, EDGE_RADIUS + 1):
+            out[:, s:] |= flags[:, :-s]
+            out[:, :-s] |= flags[:, s:]
+        rows = out.copy()
+        for s in range(1, EDGE_RADIUS + 1):
+            out[s:] |= rows[:-s]
+            out[:-s] |= rows[s:]
+        return out
+
+    edge = (
+        (distance > tolerance)
+        & near(distance >= 2 * tolerance)
+        & near(distance <= tolerance)
     )
+    ys, xs = np.nonzero(edge)
+    del edge
+    edges = None
+    if len(ys):
+        # The strongest foreground pixel in the window gives the edge's own color.
+        h, w = distance.shape
+        best = np.full(len(ys), -1, "float32")
+        fy, fx = ys.copy(), xs.copy()
+        for dy in range(-EDGE_RADIUS, EDGE_RADIUS + 1):
+            for dx in range(-EDGE_RADIUS, EDGE_RADIUS + 1):
+                ny = np.clip(ys + dy, 0, h - 1)
+                nx = np.clip(xs + dx, 0, w - 1)
+                d = distance[ny, nx]
+                better = d > best
+                best[better], fy[better], fx[better] = d[better], ny[better], nx[better]
+        color = rgb[fy, fx].astype("float32")
+        span = color - key
+        position = ((rgb[ys, xs] - key) * span).sum(axis=1) / np.maximum(
+            (span * span).sum(axis=1), 1e-6
+        )
+        alpha[ys, xs] = np.clip(position, 0, 1)
+        blend = (position > 0) & (position < 1)
+        edges = (ys[blend], xs[blend], color[blend].astype("uint8"))
+    return Image.fromarray((alpha * 255).astype("uint8")), edges
 
 
 def matte(img, s):
@@ -152,7 +205,14 @@ def matte(img, s):
                 axis=0,
             )
         work = img.resize(size, Image.Resampling.LANCZOS) if scale > 1 else img
-        mask = ImageChops.multiply(work.getchannel("A"), chroma(work, key, s.tolerance))
+        keyed, edges = chroma(work, key, s.tolerance)
+        mask = ImageChops.multiply(work.getchannel("A"), keyed)
+        if edges is not None and scale == 1:
+            # Edge pixels take their foreground color, without the background mixed in.
+            pixels = np.array(img)
+            ys, xs, colors = edges
+            pixels[ys, xs, :3] = colors
+            img = Image.fromarray(pixels, "RGBA")
     else:
         if not (
             s.close_radius

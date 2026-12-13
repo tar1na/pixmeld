@@ -2,6 +2,10 @@
 
 This release adds an MCP server for AI agents. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The service, HTTP API and on-disk data are unchanged from 0.2.3.
 
+## Unreleased
+
+- Chroma cutouts, which logos use by default, handle anti-aliased outer edges better. Edge alpha is estimated from the blend between the background and the nearby logo color, and edge pixels take the logo color, so a logo cut from white no longer keeps a pale outline on a dark page. On a set of 76 generated logos with known transparency, the alpha error along edges fell by about a third and the fringe error by about 40%; colors away from the edge are unchanged. A 5-megapixel cutout takes about 30% longer.
+
 ## Changes in 0.2.4
 
 - `pixmeld mcp` is an MCP server for AI agents such as Claude Code, Claude Desktop and Cursor. Its tools run named tasks and recipes on local image files through a PixMeld server and return the saved file with a preview. It only reads images and PDFs and only writes image files, never through a symlink, and never over an existing file unless asked. Install it with the new `mcp` extra, for example `claude mcp add pixmeld -- uvx --from "pixmeld[mcp]" pixmeld mcp`; see [Using PixMeld from AI agents](https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md).
