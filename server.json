@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://pixmeld.net",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "pixmeld",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

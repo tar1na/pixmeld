@@ -1,6 +1,6 @@
 [project]
 name = "pixmeld"
-version = "0.3.3"
+version = "0.4.0"
 description = "Self-hosted image processing API with AI background removal, portraits, logo cleanup and JSON recipes"
 dynamic = ["readme"]
 requires-python = ">=3.12,<3.15"
@@ -27,7 +27,6 @@ dependencies = [
     "python-multipart>=0.0.20",
     "pillow>=11",
     "numpy>=2.0",
-    "pyvips[binary]>=3",
     # PyMuPDF 2 bundles document-layout models and requires onnxruntime; PixMeld only renders a first page
     "pymupdf>=1.25,<2",
     "certifi",
@@ -35,8 +34,11 @@ dependencies = [
     "psutil>=6",
     "scipy>=1.11,<2",
     # AI cutouts and the MCP server are part of the default install, so `uvx pixmeld mcp --local`
-    # works as MCP directories launch it. onnxruntime has no wheel for Intel Macs on Python 3.14.
-    "onnxruntime>=1.20; sys_platform != 'darwin' or platform_machine != 'x86_64' or python_version < '3.14'",
+    # works as MCP directories launch it. Intel Macs have onnxruntime wheels up to 1.23.2, and
+    # none for Python 3.14. The cap is here, not only under [tool.uv], so that projects locking
+    # PixMeld as a dependency, such as the Claude Code plugin, resolve an installable version.
+    "onnxruntime>=1.20; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "onnxruntime>=1.20,<=1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64' and python_version < '3.14'",
     "mcp>=2.3,<3",
 ]
 [project.optional-dependencies]

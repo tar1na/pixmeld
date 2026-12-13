@@ -1,11 +1,12 @@
 """Decode trusted formats, apply ordered operations, encode once."""
 
+import functools
 import io
 import math
 import time
 from dataclasses import dataclass
 
-import pyvips
+import numpy as np
 from PIL import (
     Image,
     ImageChops,
@@ -18,10 +19,10 @@ from PIL import (
 )
 
 from . import config as cfg
-from .encoding import encode_native
+from .encoding import encode
 from .layout import compose
 from .masks import clean_bounds, close_mask, matte
-from .pixels import BadImage, ModelUnavailable, budget, native, resize
+from .pixels import BadImage, ModelUnavailable, budget, local_equalize, resize
 from .recipe import (
     Adjust,
     Canvas,
@@ -152,23 +153,12 @@ def apply(img, s, bg, source_size):
             )
         if s.kind == "local_contrast":
             # Equalize perceptual lightness without equalizing hue channels separately.
-            v = native(img).extract_band(0, n=3).colourspace("lab")
-            lightness = (
-                v[0]
-                .linear(2.55, 0)
-                .cast("uchar")
-                .hist_local(min(31, img.width), min(31, img.height), max_slope=2)
-                .linear(1 / 2.55, 0)
+            lab = np.array(ImageCms.applyTransform(rgb, _lab_transforms()[0]))
+            lab[..., 0] = local_equalize(lab[..., 0])
+            enhanced = ImageCms.applyTransform(
+                Image.frombytes("LAB", img.size, lab.tobytes()), _lab_transforms()[1]
             )
-            enhanced = (
-                lightness.bandjoin([v[1], v[2]])
-                .copy(interpretation="lab")
-                .colourspace("srgb")
-                .cast("uchar")
-            )
-            rgb = Image.blend(
-                rgb, Image.frombytes("RGB", img.size, enhanced.write_to_memory()), 0.4
-            )
+            rgb = Image.blend(rgb, enhanced, 0.4)
             rgb.putalpha(alpha)
             return rgb
         if s.kind == "edge_preserving_denoise":
@@ -197,6 +187,15 @@ def apply(img, s, bg, source_size):
     return rgb
 
 
+@functools.cache
+def _lab_transforms():
+    srgb, lab = ImageCms.createProfile("sRGB"), ImageCms.createProfile("LAB")
+    return (
+        ImageCms.buildTransform(srgb, lab, "RGB", "LAB"),
+        ImageCms.buildTransform(lab, srgb, "LAB", "RGB"),
+    )
+
+
 def resize_box(step, size):
     sw, sh = size
     w = step.width or max(1, round(step.height * sw / sh))
@@ -220,7 +219,7 @@ def render(data, recipe, background=None, timings=None):
 def render_result(data, recipe, background=None, timings=None):
     try:
         return _render(data, recipe, background, timings if timings is not None else {})
-    except (OSError, ValueError, RuntimeError, pyvips.Error) as e:
+    except (OSError, ValueError, RuntimeError) as e:
         if isinstance(e, (BadImage, ModelUnavailable)):
             raise
         raise BadImage("image could not be decoded or transformed") from e
@@ -243,20 +242,18 @@ def _render(data, recipe, background, timings):
             and fmt in ("png", "jpeg", "webp")
         ):
             step = steps[0]
-            oriented_size = (
-                src.size[::-1] if src.getexif().get(274) in (5, 6, 7, 8) else src.size
-            )
-            w, h = resize_box(step, oriented_size)
+            turned = src.getexif().get(274) in (5, 6, 7, 8)
+            full = src.size[::-1] if turned else src.size
+            w, h = resize_box(step, full)
             start = time.monotonic()
-            v = pyvips.Image.thumbnail_buffer(
-                data,
-                w,
-                height=h,
-                crop="centre" if step.fit == "cover" else "none",
-                size="force" if step.fit == "stretch" else "both",
+            # Let the JPEG decoder scale down by up to 8x while staying above the target.
+            scale = max(w / full[0], h / full[1])
+            src.draft(
+                "RGB", (math.ceil(src.width * scale), math.ceil(src.height * scale))
             )
-            out = encode_native(v, fmt, recipe.output.quality, recipe.output.lossless)
-            timings["resize_encode"] = time.monotonic() - start
+            img = resize(normalize(src), w, h, step.fit, full)
+            out = encode(img, fmt, recipe.output.quality, recipe.output.lossless)
+            timings["resize"] = time.monotonic() - start
             return Rendered(out, fmt)
         frames = []
         durations = []
@@ -296,9 +293,7 @@ def _render(data, recipe, background, timings):
         else:
             if fmt == "auto":
                 fmt = "jpeg" if img.getchannel("A").getextrema()[0] == 255 else "png"
-            out = encode_native(
-                native(img), fmt, recipe.output.quality, recipe.output.lossless
-            )
+            out = encode(img, fmt, recipe.output.quality, recipe.output.lossless)
         if len(out) > cfg.MAX_OUTPUT:
             raise BadImage("encoded output exceeds configured limit")
         return Rendered(out, fmt)

@@ -129,7 +129,7 @@ class Rehearsal:
         wait(complete)
         result = self.request(path + "/result", headers=self.who)
         assert result.startswith(b"\x89PNG")
-        return hashlib.sha256(result).hexdigest()
+        return result
 
     def copy(self, source, dest):
         docker(
@@ -206,8 +206,8 @@ class Rehearsal:
         assert self.json("/openapi.json")["info"]["version"] == self.args.version
         ready = self.json("/ready")
         assert all(ready["model_files"][p]["verified"] for p in ("fast", "quality"))
-        new_hash = self.check_jobs(done, pending, expected)
-        assert new_hash != expected
+        queued = self.check_jobs(done, pending, expected)
+        assert queued != expected
         ai = self.submit(
             "ai", {"operations": [{"op": "cutout", "method": "ai", "model": "fast"}]}
         )
@@ -220,7 +220,9 @@ class Rehearsal:
             self.json("/openapi.json")["info"]["version"] == self.args.baseline_version
         )
         assert all(self.json("/ready")["models"][p] for p in PROVISIONED)
-        assert self.check_jobs(done, pending, expected) == new_hash
+        # The restored baseline renders the queued job itself. Its encoder may differ
+        # from the candidate's, so compare the PNG's width and height, not its bytes.
+        assert self.check_jobs(done, pending, expected)[16:24] == queued[16:24]
         try:
             self.json(ai["status_url"])
         except HTTPError as exc:
@@ -232,8 +234,8 @@ class Rehearsal:
                 {
                     "baseline": self.args.baseline_version,
                     "candidate": self.args.version,
-                    "completed_result_sha256": expected,
-                    "queued_result_sha256": new_hash,
+                    "completed_result_sha256": hashlib.sha256(expected).hexdigest(),
+                    "queued_result_sha256": hashlib.sha256(queued).hexdigest(),
                     "verified_models": list(PROVISIONED),
                     "candidate_inference": "passed",
                     "retry_and_auth": "passed",

@@ -23,15 +23,11 @@ def worker(path, lane, heartbeat):
         "OMP_NUM_THREADS",
         "OPENBLAS_NUM_THREADS",
         "MKL_NUM_THREADS",
-        "VIPS_CONCURRENCY",
         "NUMBA_NUM_THREADS",
     ):
         os.environ[name] = os.getenv("PIXMELD_NATIVE_THREADS", "1")
-    import pyvips
-
     from .engine import BadImage, ModelUnavailable, render_result
 
-    pyvips.cache_set_max(0)  # Keep request pixels out of the global operation cache.
     store = Store(path)
     heartbeat.value = 0
     while True:

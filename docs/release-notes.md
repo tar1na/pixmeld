@@ -1,3 +1,16 @@
+# PixMeld 0.4.0
+
+PixMeld no longer uses libvips. Resizing, local contrast and encoding now run on Pillow, NumPy and SciPy, so every package PixMeld installs has a prebuilt wheel and installs need no native image library. The HTTP API, recipes and on-disk data are unchanged, but output files are not byte-identical to 0.3.x.
+
+## Changes in 0.4.0
+
+- Outputs look the same but are not byte-identical. Across the example recipes and resize cases, pixels differ from 0.3.3 by one or two levels out of 255 on average, and transparency is unchanged. Enlarged images now line up exactly with the source pixels, where libvips shifted them by half a source pixel, so enlarged edges differ more.
+- `local_contrast` equalizes lightness in 32-pixel windows blended between tile corners, where libvips used a sliding 31-pixel window. It takes about twice as long: 135 ms instead of 72 ms for `detail.v1` on a 960 × 640 photo.
+- PNG files of photos and cutouts are 12 to 29% smaller. PNG files of flat graphics such as logos are 20 to 32% larger, because Pillow filters each row before compressing and libvips did not. Large PNGs encode more slowly: a 3000 × 3000 PNG takes about 1.4 s instead of 0.7 s on one thread. The logo cutout benchmark is unchanged at about 45 ms.
+- A plain resize of a JPEG takes about 20 ms longer, for example 36 ms instead of 16 ms on one thread for a 1200 × 800 photo to 640 pixels wide, because libvips decoded and resized in one pass. The JPEG decoder still scales large photos down by up to 8× before resizing.
+- Growing or shrinking a mask (`shrink` on a cutout, `spread` on a shadow) works on images smaller than the filter, which libvips refused.
+- The dependency on `pyvips[binary]` and its bundled libvips is gone, so every package PixMeld installs has a prebuilt wheel.
+
 # PixMeld 0.3.3
 
 This release makes PixMeld one install for AI agents and lists it in MCP directories. AI cutouts and the MCP server are now part of the default install, so `uv tool install pixmeld` or `uvx pixmeld mcp --local` is all an agent needs. The HTTP API, recipes and on-disk data are unchanged from 0.3.0.

@@ -142,3 +142,40 @@ def test_transparent_jpeg_flatten_and_limits():
         output(blob(im), [{"op": "canvas", "width": 8192, "height": 8192}])
     with pytest.raises(BadImage):
         output(b"invalid")
+
+
+def test_resize_keeps_hidden_color_out_of_edges():
+    im = Image.new("RGBA", (200, 200), (0, 255, 0, 0))
+    ImageDraw.Draw(im).ellipse((40, 40, 160, 160), fill=(255, 0, 0, 255))
+    for ops in (
+        [{"op": "resize", "width": 37}],
+        [{"op": "resize", "width": 455}],
+        [{"op": "resize", "width": 50, "height": 30, "fit": "cover"}],
+    ):
+        out = output(blob(im), ops).convert("RGBA")
+        assert max(g for r, g, b, a in out.getdata() if a) == 0
+
+
+def test_reduced_jpeg_decode_keeps_full_size_geometry():
+    im = Image.linear_gradient("L").resize((1000, 665)).convert("RGB")
+    for ops in (
+        [{"op": "resize", "width": 100}],
+        [{"op": "resize", "width": 101, "height": 77, "fit": "cover"}],
+        [{"op": "resize", "width": 64, "height": 9, "fit": "stretch"}],
+    ):
+        assert (
+            output(blob(im, "JPEG", quality=95), ops).size == output(blob(im), ops).size
+        )
+
+
+def test_cover_crops_without_a_larger_intermediate():
+    wide = blob(Image.new("RGB", (4500, 1500), "navy"))
+    ops = [{"op": "resize", "width": 1600, "height": 2000, "fit": "cover"}]
+    assert output(wide, ops).size == (1600, 2000)
+
+
+def test_mask_shrink_on_an_image_smaller_than_the_filter():
+    from pixmeld.pixels import mask_rank
+
+    mask = Image.new("L", (3, 3), 255)
+    assert mask_rank(mask, 4, dilate=False).size == (3, 3)
