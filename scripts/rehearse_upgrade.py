@@ -10,6 +10,10 @@ import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+# The models the rehearsal copies from the donor and relies on. Newer releases list
+# optional models too (portrait-fast, precise), which CI does not provision.
+PROVISIONED = ("fast", "quality")
+
 
 def docker(*args):
     return subprocess.check_output(["docker", *args], text=True).strip()
@@ -179,7 +183,7 @@ class Rehearsal:
             "/data/models",
             "/dest/",
         )
-        assert all(self.json("/ready")["models"].values())
+        assert all(self.json("/ready")["models"][p] for p in PROVISIONED)
         done = self.submit("first", {})
         expected = self.result(done)
         # Freeze the idle image worker so the baseline acknowledges the second job before shutdown.
@@ -215,7 +219,7 @@ class Rehearsal:
         assert (
             self.json("/openapi.json")["info"]["version"] == self.args.baseline_version
         )
-        assert all(self.json("/ready")["models"].values())
+        assert all(self.json("/ready")["models"][p] for p in PROVISIONED)
         assert self.check_jobs(done, pending, expected) == new_hash
         try:
             self.json(ai["status_url"])
@@ -230,7 +234,7 @@ class Rehearsal:
                     "candidate": self.args.version,
                     "completed_result_sha256": expected,
                     "queued_result_sha256": new_hash,
-                    "verified_models": ["fast", "quality"],
+                    "verified_models": list(PROVISIONED),
                     "candidate_inference": "passed",
                     "retry_and_auth": "passed",
                     "backup_restore": "passed",
