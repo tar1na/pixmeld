@@ -2,7 +2,11 @@
   "mcpServers": {
     "pixmeld": {
       "command": "uvx",
-      "args": ["--from", "pixmeld[ai,mcp]==0.3.2", "pixmeld", "mcp", "--local"]
+      "args": [
+        "pixmeld==0.3.3",
+        "mcp",
+        "--local"
+      ]
     }
   }
 }

@@ -85,3 +85,16 @@ def test_mcp_registry_entry_matches_the_package():
     assert len(server["description"]) <= 100
     # The registry checks that the PyPI README names the server.
     assert f"<!-- mcp-name: {server['name']} -->" in (ROOT / "README.md").read_text()
+
+
+def test_claude_plugin_runs_the_current_release():
+    import tomllib
+
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    plugin = json.loads((ROOT / "plugin/.claude-plugin/plugin.json").read_text())
+    server = json.loads((ROOT / "plugin/.mcp.json").read_text())["mcpServers"][
+        "pixmeld"
+    ]
+    assert plugin["version"] == version
+    assert server["command"] == "uvx"
+    assert server["args"] == [f"pixmeld=={version}", "mcp", "--local"]
