@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" role="img" aria-labelledby="t d">
+  <title id="t">How a PixMeld recipe runs</title>
+  <desc id="d">Your image is decoded once. The recipe's steps, such as cutout, adjust and canvas, run one after another on the pixels in memory, up to 24 steps, with nothing compressed in between. The result is encoded once, at the end. Steps you can add: resize, crop, rotate, flip, pad, trim; cutout, remove-background.v1, close_mask; adjust, tint, effect, enhance.v1; canvas, portrait.v1, logo.v1.</desc>
+  <rect width="880" height="500" fill="#140f1e"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#f4e6d4">
+    <text x="20" y="36" font-size="20" font-weight="700">How a recipe runs</text>
+
+    <!-- Input -->
+    <rect x="20" y="60" width="150" height="140" fill="#1c1530" stroke="#6b4c9a" stroke-width="1.5"/>
+    <text x="36" y="92" font-size="15" font-weight="700">Your image</text>
+    <g font-size="12.5" fill="#c9bdb0">
+      <text x="36" y="120">JPEG, PNG, WebP,</text>
+      <text x="36" y="138">GIF, PDF, BMP</text>
+      <text x="36" y="156">or TIFF</text>
+    </g>
+
+    <!-- decode once -->
+    <g fill="#f9b574" font-size="11.5" text-anchor="middle">
+      <text x="199" y="108">decode</text>
+      <text x="199" y="150">once</text>
+    </g>
+    <line x1="174" y1="130" x2="218" y2="130" stroke="#e36a57" stroke-width="2.5"/>
+    <polygon points="226,130 216,124 216,136" fill="#e36a57"/>
+
+    <!-- Recipe -->
+    <rect x="230" y="60" width="420" height="140" fill="#1c1530" stroke="#f9b574" stroke-width="2"/>
+    <text x="246" y="92" font-size="15" font-weight="700">Recipe steps, on the pixels in memory</text>
+    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" text-anchor="middle">
+      <rect x="246" y="110" width="84" height="34" fill="#241b3b" stroke="#9a7bd0" stroke-width="1.5"/>
+      <text x="288" y="132">cutout</text>
+      <rect x="352" y="110" width="84" height="34" fill="#241b3b" stroke="#9a7bd0" stroke-width="1.5"/>
+      <text x="394" y="132">adjust</text>
+      <rect x="458" y="110" width="84" height="34" fill="#241b3b" stroke="#9a7bd0" stroke-width="1.5"/>
+      <text x="500" y="132">canvas</text>
+      <rect x="564" y="110" width="72" height="34" fill="none" stroke="#f9b574" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="600" y="132" fill="#f9b574">+ more</text>
+    </g>
+    <g stroke="#e36a57" stroke-width="2">
+      <line x1="332" y1="127" x2="344" y2="127"/>
+      <line x1="438" y1="127" x2="450" y2="127"/>
+      <line x1="544" y1="127" x2="556" y2="127"/>
+    </g>
+    <g fill="#e36a57">
+      <polygon points="351,127 343,122 343,132"/>
+      <polygon points="457,127 449,122 449,132"/>
+      <polygon points="563,127 555,122 555,132"/>
+    </g>
+    <text x="246" y="178" font-size="12.5" fill="#c9bdb0">Up to 24 steps. Nothing is compressed in between.</text>
+
+    <!-- encode once -->
+    <g fill="#f9b574" font-size="11.5" text-anchor="middle">
+      <text x="679" y="108">encode</text>
+      <text x="679" y="150">once</text>
+    </g>
+    <line x1="654" y1="130" x2="698" y2="130" stroke="#e36a57" stroke-width="2.5"/>
+    <polygon points="706,130 696,124 696,136" fill="#e36a57"/>
+
+    <!-- Output -->
+    <rect x="710" y="60" width="150" height="140" fill="#1c1530" stroke="#6b4c9a" stroke-width="1.5"/>
+    <text x="726" y="92" font-size="15" font-weight="700">Your result</text>
+    <g font-size="12">
+      <text x="726" y="118">PNG or lossless</text>
+      <text x="726" y="135">WebP: no loss</text>
+      <text x="726" y="160" fill="#c9bdb0">JPEG, WebP, GIF:</text>
+      <text x="726" y="177" fill="#c9bdb0">compressed once</text>
+    </g>
+
+    <!-- Steps you can add -->
+    <text x="20" y="240" font-size="15" font-weight="700">Steps you can add, in any order</text>
+    <g fill="#1c1530" stroke="#6b4c9a" stroke-width="1.5">
+      <rect x="20" y="254" width="200" height="196"/>
+      <rect x="233" y="254" width="200" height="196"/>
+      <rect x="446" y="254" width="200" height="196"/>
+      <rect x="659" y="254" width="201" height="196"/>
+    </g>
+    <g font-size="13" font-weight="700" fill="#9a7bd0">
+      <text x="34" y="280">Size and shape</text>
+      <text x="247" y="280">Cut out</text>
+      <text x="460" y="280">Color and detail</text>
+      <text x="673" y="280">Layout</text>
+    </g>
+    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">
+      <text x="34" y="304">resize</text>
+      <text x="34" y="324">crop</text>
+      <text x="34" y="344">rotate</text>
+      <text x="34" y="364">flip</text>
+      <text x="34" y="384">pad</text>
+      <text x="34" y="404">trim</text>
+
+      <text x="247" y="304">cutout</text>
+      <text x="247" y="353">remove-background.v1</text>
+      <text x="247" y="402">close_mask</text>
+
+      <text x="460" y="304">adjust</text>
+      <text x="460" y="340">tint</text>
+      <text x="460" y="376">effect</text>
+      <text x="460" y="412">enhance.v1</text>
+
+      <text x="673" y="304">canvas</text>
+      <text x="673" y="353">portrait.v1</text>
+      <text x="673" y="402">logo.v1</text>
+    </g>
+    <g font-size="11.5" fill="#c9bdb0">
+      <text x="247" y="321">AI model, color key or alpha</text>
+      <text x="247" y="370">cutout and trim in one step</text>
+      <text x="247" y="419">fill small holes in the cutout</text>
+
+      <text x="460" y="321">light, contrast, saturation</text>
+      <text x="460" y="357">fill the shape with one color</text>
+      <text x="460" y="393">sharpen, denoise, blur, …</text>
+      <text x="460" y="429">ready-made styles</text>
+
+      <text x="673" y="321">size, background, shadow</text>
+      <text x="673" y="370">speaker and staff cards</text>
+      <text x="673" y="419">logos on transparent</text>
+    </g>
+
+    <text x="20" y="482" font-size="12.5" fill="#c9bdb0">Chained tools often save a JPEG after each step, and every save loses a little detail. PixMeld compresses once, at the end.</text>
+  </g>
+</svg>

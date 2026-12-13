@@ -339,6 +339,10 @@ If you see a thin line of the old background around the hair, try adjusting `shr
 
 For a single edit, send a file to a [named endpoint](docs/image-endpoints.md). For several edits, send the file and a JSON recipe to `/v1/render`. PixMeld applies the steps in order and encodes the result once.
 
+<img src="docs/images/recipe-pipeline.svg" alt="A recipe decodes the image once, runs its steps on the pixels in memory and encodes the result once. Steps you can add: resize, crop, rotate, flip, pad, trim, cutout, remove-background.v1, close_mask, adjust, tint, effect, enhance.v1, canvas, portrait.v1 and logo.v1." width="880">
+
+Adding steps doesn't add compression, because every step works on the decoded pixels. The only lossy moment is the final encode, and only if you choose JPEG, lossy WebP or GIF. The [recipe reference](docs/api.md#recipe) lists each step's options.
+
 For example, this request fits a photo inside a 640 × 640 box and saves it as WebP.
 
 ```sh
