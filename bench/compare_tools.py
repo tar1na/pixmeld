@@ -30,13 +30,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 import quality  # noqa: E402
 
 from pixmeld.engine import render  # noqa: E402
-from pixmeld.masks import predict_mask  # noqa: E402
+from pixmeld.masks import predict_mask, refine_edges  # noqa: E402
 from pixmeld.recipe import Recipe  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PHOTO = ROOT / "docs/images/demo/speaker-stage.jpg"
 REMBG_MODELS = ("u2net", "u2net_human_seg", "isnet-general-use", "birefnet-portrait")
-PIXMELD_MODELS = ("portrait", "fast", "quality")
+PIXMELD_MODELS = ("portrait", "portrait-fast", "fast", "quality")
 
 REMBG = r"""
 import json, sys, time
@@ -85,12 +85,16 @@ def portraits(args, work):
     results = {}
     photo = Image.open(PHOTO)
     for profile in PIXMELD_MODELS:
-        masks = {name: predict_mask(im, profile) for name, im, _ in cases}
-        predict_mask(photo, profile)
+        # PixMeld's AI cutout: the model's mask, then edge refinement (the default).
+        def cut(im):
+            return refine_edges(im, predict_mask(im, profile))  # noqa: B023
+
+        masks = {name: cut(im) for name, im, _ in cases}
+        cut(photo)
         times = []
         for _ in range(5):
             t = time.perf_counter()
-            predict_mask(photo, profile)
+            cut(photo)
             times.append(time.perf_counter() - t)
         results[f"PixMeld {profile}"] = (masks, sorted(times)[2])
     if args.rembg_python:

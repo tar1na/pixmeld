@@ -41,7 +41,7 @@ Set PIXMELD_CORS_ORIGINS to a comma-separated list of exact browser origins (sch
 
 ## Models
 
-Run `pixmeld model fetch fast`, `pixmeld model fetch portrait` or `pixmeld model fetch quality` inside the container. The short form provisions fast and portrait; in 0.2.4 and earlier it provisions fast only, and the portrait profile does not exist. Readiness reports each profile under models; the existing model_provisioned flag reports fast. AI and adaptive recipes use the inference lane. A model worker caches one session and releases it before switching profiles. Provision both for mixed traffic, allow space for the larger cache, and account for the higher measured RSS in the [benchmark report](../bench/README.md).
+Run `pixmeld model fetch` with fast, portrait, portrait-fast, quality or precise inside the container. The short form provisions fast and portrait; in 0.2.4 and earlier it provisions fast only, and the other profiles do not exist. precise is SAM 2.1 tiny, four files that are fetched and verified together. Readiness reports each profile under models; the existing model_provisioned flag reports fast. AI and adaptive recipes use the inference lane. A model worker caches one session and releases it before switching profiles. Provision both for mixed traffic, allow space for the larger cache, and account for the higher measured RSS in the [benchmark report](../bench/README.md).
 
 ## Release verification
 

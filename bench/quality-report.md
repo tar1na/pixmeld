@@ -1,24 +1,32 @@
 # Portrait quality comparison
 
-Four real portraits were evaluated with reference masks independent of the renderers. PixMeld's portrait model is MODNet, the default for `portrait.v1`; fast uses u2netp and quality the full u2net. The original service used its full u2net session and default mask refinement; automatic cropping was disabled to keep coordinates comparable. See [fixture provenance](corpus/README.md) and [raw results](results/portrait-quality.json).
+Four real portraits were evaluated with reference masks independent of the renderers. PixMeld's portrait model is ormbg, the default for `portrait.v1`; portrait-fast is MODNet; fast uses u2netp and quality the full u2net. The original service used its full u2net session and default mask refinement; automatic cropping was disabled to keep coordinates comparable. The scores below are each model's own mask, before PixMeld's edge refinement. See [fixture provenance](corpus/README.md) and [raw results](results/portrait-quality.json).
 
-| Image | Portrait IoU / boundary F1 | Fast IoU / boundary F1 | Quality IoU / boundary F1 | Original IoU / boundary F1 |
-|---|---:|---:|---:|---:|
-| Daley, dark suit | .998 / 1.000 | .994 / .957 | .891 / .821 | .597 / .743 |
-| Harris, hair against textured background | .994 / .944 | .992 / .932 | .991 / .950 | .980 / .766 |
-| Powell, glasses and flag | .961 / .862 | .773 / .647 | .802 / .735 | .801 / .685 |
-| Mean of the three people | **.984 / .935** | **.920 / .845** | **.895 / .835** | **.793 / .731** |
-| Joplin, oval photographic mount | .917 / .698 | .992 / 1.000 | .995 / 1.000 | .994 / 1.000 |
+| Image | Portrait IoU / boundary F1 | Portrait-fast | Fast | Quality | Original |
+|---|---:|---:|---:|---:|---:|
+| Daley, dark suit | .998 / .994 | .998 / 1.000 | .994 / .957 | .891 / .821 | .597 / .743 |
+| Harris, hair against textured background | .998 / .997 | .994 / .944 | .992 / .932 | .991 / .950 | .980 / .766 |
+| Powell, glasses and flag | .989 / .962 | .961 / .862 | .773 / .647 | .802 / .735 | .801 / .685 |
+| Mean of the three people | **.995 / .984** | **.984 / .935** | **.920 / .845** | **.895 / .835** | **.793 / .731** |
+| Joplin, oval photographic mount | .992 / 1.000 | .917 / .698 | .992 / 1.000 | .995 / 1.000 | .994 / 1.000 |
 
 Foreground intersection-over-union measures agreement after thresholding alpha at 128. Boundary F1 measures precision and recall of outline pixels within a two-pixel square tolerance. The mean gives each image equal weight. Three inputs are composites using published cutout alpha, and one is an original scene with a hand-traced outline. This is a regression set, not a population-wide ranking.
 
-The Joplin reference outlines the oval photographic mount, not the man in it. The portrait model is trained on people, so it cuts out the person and leaves fragments of the patterned background beside the mount; the u2net models keep the mount. Across all four images the means are .967 / .876 for portrait, .938 / .884 for fast and .920 / .876 for quality.
+The Joplin reference outlines the oval photographic mount, not the man in it. ormbg and the u2net models keep the mount; MODNet, trained on people, cuts out the person and leaves fragments of the patterned background beside it. Both portrait models removed most of the flag behind Powell, which the u2net models keep. The portrait models only know people, so `remove-background.v1` and other cutouts default to fast. Set the cutout's model to portrait-fast, fast or quality to use another model for a portrait.
 
-Inspection on light and dark canvases showed the portrait model removing the flag behind Powell, which both u2net models keep, apart from a small red fragment at the lower left. On full-resolution versions of the Daley and Harris references (844 × 1160 and 1092 × 1092), composited on the patterned background and on a photographed rooftop, the portrait model's mean alpha error along the outline was about 23 levels out of 255, against about 40 for both u2net models.
+On the Intel Mac described in the [benchmark report](README.md), one model inference on a 1200 × 800 photo took 3.5 s on one thread for portrait, 0.7 s for portrait-fast, 0.55 s for fast and 1.2 s for quality.
 
-The portrait model only knows people. On a product photo or a logo it keeps random patches, so `remove-background.v1` and other cutouts default to fast, and `portrait.v1` defaults to portrait. Set the cutout's model to fast or quality to use u2net for a portrait.
+## Edge refinement
 
-On the Intel Mac described in the [benchmark report](README.md), one portrait model inference on a 1200 × 800 photo took 871 ms on one thread, against 593 ms for fast and 1,363 ms for quality. Peak process memory was about 0.7 GB, against 0.76 GB for fast and 1.37 GB for quality.
+After the model's mask, AI cutouts re-estimate alpha in a band around its edge with closed-form matting. The band is 0.5% of the long side on each side; a wider band of 1.5% made every model worse in testing. Thresholded scores barely change, so the table gives the mean alpha error along the true outline, out of 255, over the six soft-edged cases: Daley and Harris from the corpus and at full resolution (844 × 1160 and 1092 × 1092) on the patterned background and on a photographed rooftop.
+
+| Model | Edge error, mask only | With edge refinement |
+|---|---:|---:|
+| portrait (ormbg) | 12.4 | 11.8 |
+| portrait-fast (MODNet) | 19.0 | 14.4 |
+| fast (u2netp) | 36.4 | 23.2 |
+
+The refinement matches pymatting's closed-form matting to within 0.0005 alpha on average. It took about 1.1 s per megapixel on one thread; photos above 1.5 MP are refined at that size inside the band.
 
 ## Reproduce
 

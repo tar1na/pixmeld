@@ -1,7 +1,7 @@
 {
   "machine": "Intel Core i9-9880H, 32 GiB, macOS 15 (Darwin 24.6.0), Python 3.13.13, one CPU thread per tool",
   "versions": {
-    "pixmeld": "main at 858a38d",
+    "pixmeld": "portrait-ormbg-edges-sam branch: ormbg portrait model, edge refinement on by default",
     "rembg": "2.0.92 (onnxruntime 1.23.2)",
     "bgone": "0.6.0",
     "pixel": "e15ca253fd7dfe0007270268baebd26ef3a33e7b (sharp 0.34.5)"
@@ -11,77 +11,102 @@
     "PixMeld portrait": {
       "cases": {
         "daley": {
-          "iou": 0.9979,
+          "iou": 0.9983,
           "boundary_f1": 1.0
         },
         "harris": {
-          "iou": 0.9937,
-          "boundary_f1": 0.9438
+          "iou": 0.9973,
+          "boundary_f1": 0.9937
         },
         "joplin": {
-          "iou": 0.9174,
-          "boundary_f1": 0.6975
+          "iou": 0.9877,
+          "boundary_f1": 0.9807
         },
         "powell": {
-          "iou": 0.9607,
-          "boundary_f1": 0.8616
+          "iou": 0.9892,
+          "boundary_f1": 0.9602
+        }
+      },
+      "people_mean": {
+        "iou": 0.995,
+        "boundary_f1": 0.985
+      },
+      "seconds_1200x800": 4.485
+    },
+    "PixMeld portrait-fast": {
+      "cases": {
+        "daley": {
+          "iou": 0.9982,
+          "boundary_f1": 1.0
+        },
+        "harris": {
+          "iou": 0.9935,
+          "boundary_f1": 0.9373
+        },
+        "joplin": {
+          "iou": 0.9205,
+          "boundary_f1": 0.7403
+        },
+        "powell": {
+          "iou": 0.9603,
+          "boundary_f1": 0.8674
         }
       },
       "people_mean": {
         "iou": 0.984,
         "boundary_f1": 0.935
       },
-      "seconds_1200x800": 0.686
+      "seconds_1200x800": 1.837
     },
     "PixMeld fast": {
       "cases": {
         "daley": {
-          "iou": 0.9944,
-          "boundary_f1": 0.9566
+          "iou": 0.9959,
+          "boundary_f1": 0.9544
         },
         "harris": {
-          "iou": 0.9918,
-          "boundary_f1": 0.9317
+          "iou": 0.9939,
+          "boundary_f1": 0.9336
         },
         "joplin": {
-          "iou": 0.9915,
-          "boundary_f1": 1.0
+          "iou": 0.9909,
+          "boundary_f1": 0.9988
         },
         "powell": {
-          "iou": 0.7729,
-          "boundary_f1": 0.6471
+          "iou": 0.7736,
+          "boundary_f1": 0.6497
         }
       },
       "people_mean": {
-        "iou": 0.92,
-        "boundary_f1": 0.845
+        "iou": 0.921,
+        "boundary_f1": 0.846
       },
-      "seconds_1200x800": 0.549
+      "seconds_1200x800": 1.912
     },
     "PixMeld quality": {
       "cases": {
         "daley": {
-          "iou": 0.8906,
-          "boundary_f1": 0.8207
+          "iou": 0.8915,
+          "boundary_f1": 0.8172
         },
         "harris": {
-          "iou": 0.9911,
-          "boundary_f1": 0.9495
+          "iou": 0.9957,
+          "boundary_f1": 0.9571
         },
         "joplin": {
-          "iou": 0.9946,
-          "boundary_f1": 1.0
+          "iou": 0.9873,
+          "boundary_f1": 0.9752
         },
         "powell": {
-          "iou": 0.8023,
-          "boundary_f1": 0.7348
+          "iou": 0.8033,
+          "boundary_f1": 0.7286
         }
       },
       "people_mean": {
-        "iou": 0.895,
-        "boundary_f1": 0.835
+        "iou": 0.897,
+        "boundary_f1": 0.834
       },
-      "seconds_1200x800": 1.172
+      "seconds_1200x800": 2.478
     },
     "rembg u2net": {
       "cases": {
@@ -411,5 +436,6 @@
       "seconds_1000x600": 0.103
     }
   },
-  "logo_images": 76
+  "logo_images": 76,
+  "note": "PixMeld portrait rows: the model's mask plus edge refinement, re-measured 2026-12-13; rembg rows unchanged from the earlier run."
 }

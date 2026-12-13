@@ -41,7 +41,7 @@ docker compose up -d --wait
 docker compose exec pixmeld pixmeld model fetch
 ```
 
-The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and, from the next release, MODNet for portraits (about 30 MB together). You can skip it for tasks like resizing or converting files.
+The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and, from the next release, ormbg for portraits (about 180 MB together). You can skip it for tasks like resizing or converting files.
 
 To cut out a product, put a photo called `photo.jpg` in the current directory and run this command.
 
@@ -316,7 +316,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/enhance \
 <details>
 <summary>Cut out a product</summary>
 
-The `fast` model finds the mug. PixMeld removes the rest of the kitchen and crops the result around the mug.
+The `fast` model finds the mug. PixMeld removes the rest of the kitchen and crops the result around the mug. From the next release, `"cutout":{"precise":true}` lets SAM 2.1 redraw the object inside the model's box, which drops clutter such as a desk under headphones; it takes a few seconds more and needs `pixmeld model fetch precise`.
 
 | Before | After |
 |:---:|:---:|
@@ -333,7 +333,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 
 In an earlier test on the same Intel Mac, the median time for an AI portrait was **663 ms** with the fast model and **1,452 ms** with the quality model. These were warm requests on version 0.2.0rc1. The [benchmark report](bench/README.md) includes the full timings, memory use and instructions for measuring your own setup.
 
-Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (MODNet) traced the outline best and was the only one to drop the flag behind a speaker; it becomes the default for portraits in the next release. It only knows people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
+Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (ormbg) traced the outline best and dropped the flag behind a speaker; it becomes the default for portraits in the next release, with MODNet as the faster `portrait-fast`. Both only know people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
 
 ### Compared with similar tools
 
@@ -341,13 +341,14 @@ I ran PixMeld against rembg 2.0.92, bgone 0.6.0 and pixel on the same inputs, ea
 
 | Portraits | IoU | Boundary F1 | Time per photo | Model file |
 |---|---:|---:|---:|---:|
-| PixMeld portrait model | .984 | .935 | 0.69 s | 26 MB |
-| PixMeld fast | .920 | .845 | 0.55 s | 4.6 MB |
+| PixMeld portrait | .995 | .985 | 4.5 s | 176 MB |
+| PixMeld portrait-fast | .984 | .935 | 1.8 s | 26 MB |
+| PixMeld fast | .921 | .846 | 1.9 s | 4.6 MB |
 | rembg u2net, its default | .895 | .835 | 1.20 s | 176 MB |
 | rembg isnet-general-use | .994 | .971 | 3.35 s | 179 MB |
 | rembg birefnet-portrait | .995 | .990 | 37 s | 973 MB |
 
-rembg's two largest models traced the people more closely, at about 5 and 54 times the time per photo. PixMeld's portrait model was the most accurate of the models that took under a second. PixMeld doesn't use those two, because their weights lack a clear license for commercial use; the report explains why.
+The PixMeld rows are the next release's AI cutout: the model's mask, then edge refinement, which adds about a second per photo. Its portrait cutout matched rembg's birefnet-portrait on IoU and came close on boundary F1, in an eighth of the time. PixMeld doesn't use birefnet-portrait or isnet-general-use, because their weights lack a clear license for commercial use; the report explains why.
 
 | Logos | IoU | Edge error | Halo on a new background | Logo lost | Time per logo |
 |---|---:|---:|---:|---:|---:|
