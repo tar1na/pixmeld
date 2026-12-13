@@ -64,7 +64,9 @@ def scores(ref, pred):
 
 
 def run(args):
-    groups = ["portrait", "fast", "quality"] + (["original"] if args.original else [])
+    groups = ["portrait", "portrait-fast", "fast", "quality"] + (
+        ["original"] if args.original else []
+    )
     cases = list(portraits())
     masks = {}
     reports = {}

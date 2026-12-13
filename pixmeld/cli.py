@@ -44,7 +44,7 @@ def main():
         "profile",
         nargs="?",
         choices=cfg.MODELS,
-        help="fast, portrait or quality (default: fast and portrait)",
+        help="fast, portrait, portrait-fast or quality (default: fast and portrait)",
     )
     check_cmd = commands.add_parser(
         "preflight", help="verify storage, credentials and required model files"

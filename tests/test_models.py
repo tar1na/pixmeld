@@ -20,6 +20,8 @@ def test_portraits_default_to_the_portrait_model():
     assert cutout({"op": "portrait.v1", "cutout": {"method": "adaptive"}}).model == (
         "portrait"
     )
+    faster = {"op": "portrait.v1", "cutout": {"method": "ai", "model": "portrait-fast"}}
+    assert cutout(faster).model == "portrait-fast"
     explicit = {"op": "portrait.v1", "cutout": {"method": "ai", "model": "quality"}}
     assert cutout(explicit).model == "quality"
     chroma = cutout({"op": "portrait.v1", "cutout": {"method": "chroma"}})
@@ -31,33 +33,57 @@ def test_portraits_default_to_the_portrait_model():
     assert again.operations[0].cutout.model == "portrait"
 
 
-def test_portrait_inference_input_and_output(monkeypatch):
-    seen = {}
+class FakeSession:
+    """Records the input tensor and returns -0.5 on the left half, 1.5 on the right."""
 
     class Port:
         name = "input"
 
-    class Session:
-        def get_inputs(self):
-            return [Port()]
+    def __init__(self):
+        self.seen = {}
 
-        def get_outputs(self):
-            return [Port()]
+    def get_inputs(self):
+        return [self.Port()]
 
-        def run(self, names, feeds):
-            x = feeds["input"]
-            seen["shape"], seen["range"] = x.shape, (float(x.min()), float(x.max()))
-            out = np.full((1, 1) + x.shape[2:], 1.5, "float32")
-            out[..., : x.shape[3] // 2] = -0.5
-            return [out]
+    def get_outputs(self):
+        return [self.Port()]
 
-    monkeypatch.setattr(masks, "model", lambda profile: Session())
+    def run(self, names, feeds):
+        x = feeds["input"]
+        self.seen["shape"], self.seen["range"] = (
+            x.shape,
+            (float(x.min()), float(x.max())),
+        )
+        out = np.full((1, 1) + x.shape[2:], 1.5, "float32")
+        out[..., : x.shape[3] // 2] = -0.5
+        return [out]
+
+
+def half_black():
     img = Image.new("RGB", (1200, 800), "white")
     img.paste((0, 0, 0), (0, 0, 600, 800))
-    mask = masks.predict_mask(img, "portrait")
-    # Long side 768, both sides multiples of 32, pixels scaled to -1..1.
-    assert seen["shape"] == (1, 3, 512, 768)
-    assert seen["range"] == (-1.0, 1.0)
+    return img
+
+
+def test_portrait_model_input_and_output(monkeypatch):
+    session = FakeSession()
+    monkeypatch.setattr(masks, "model", lambda profile: session)
+    mask = masks.predict_mask(half_black(), "portrait")
+    # ormbg: a 1024 x 1024 input with pixels in 0..1.
+    assert session.seen["shape"] == (1, 3, 1024, 1024)
+    assert session.seen["range"] == (0.0, 1.0)
+    # Its output is stretched to 0..1, then sized to the photo.
+    assert mask.size == (1200, 800)
+    assert mask.getpixel((100, 400)) == 0 and mask.getpixel((1100, 400)) == 255
+
+
+def test_portrait_fast_model_input_and_output(monkeypatch):
+    session = FakeSession()
+    monkeypatch.setattr(masks, "model", lambda profile: session)
+    mask = masks.predict_mask(half_black(), "portrait-fast")
+    # MODNet: long side 768, both sides multiples of 32, pixels scaled to -1..1.
+    assert session.seen["shape"] == (1, 3, 512, 768)
+    assert session.seen["range"] == (-1.0, 1.0)
     # The output is clipped to 0..1 without stretching, then sized to the photo.
     assert mask.size == (1200, 800)
     assert mask.getpixel((100, 400)) == 0 and mask.getpixel((1100, 400)) == 255
@@ -75,12 +101,12 @@ def test_model_fetch_defaults_to_fast_and_portrait(monkeypatch):
 
 
 def test_portrait_model_download_is_pinned(tmp_path, monkeypatch, capsys):
-    data = b"modnet weights"
+    data = b"ormbg weights"
     monkeypatch.setenv("U2NET_HOME", str(tmp_path))
     monkeypatch.setitem(
         config.MODELS,
         "portrait",
-        ("modnet", hashlib.sha256(data).hexdigest(), len(data)),
+        ("ormbg", hashlib.sha256(data).hexdigest(), len(data)),
     )
     urls = []
 
@@ -91,8 +117,8 @@ def test_portrait_model_download_is_pinned(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli.urllib.request, "urlopen", urlopen)
     cli.fetch_model("portrait")
     assert urls == [config.MODEL_URLS["portrait"]]
-    assert "fa2fa546052fba4c08921230a26cc69a333fca12" in urls[0]
-    assert (tmp_path / "modnet.onnx").read_bytes() == data
+    assert "6253b318240ef7a8670017b88d242f9f87f5abeb" in urls[0]
+    assert (tmp_path / "ormbg.onnx").read_bytes() == data
 
 
 def test_preflight_knows_the_portrait_model(tmp_path, monkeypatch):
@@ -102,5 +128,7 @@ def test_preflight_knows_the_portrait_model(tmp_path, monkeypatch):
     with pytest.raises(DeploymentError, match="pixmeld model fetch portrait"):
         check()
     monkeypatch.setenv("PIXMELD_REQUIRED_MODELS", "huge")
-    with pytest.raises(DeploymentError, match="fast, portrait or quality"):
+    with pytest.raises(
+        DeploymentError, match="fast, portrait, portrait-fast or quality"
+    ):
         check()

@@ -3646,6 +3646,7 @@
             "enum": [
               "fast",
               "portrait",
+              "portrait-fast",
               "quality"
             ],
             "title": "Model",
@@ -4021,6 +4022,7 @@
             "enum": [
               "fast",
               "portrait",
+              "portrait-fast",
               "quality"
             ],
             "title": "Model",

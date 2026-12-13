@@ -259,7 +259,7 @@ Fields marked required must be sent; every other field may be left out to use it
 | `op` | `"cutout"` | `"cutout"` |  |
 | `method` | `"auto"` \| `"chroma"` \| `"ai"` \| `"alpha"` \| `"adaptive"` | `"ai"` |  |
 | `color` | string or null | `null` | matches `^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$` |
-| `model` | `"fast"` \| `"portrait"` \| `"quality"` | `"fast"` |  |
+| `model` | `"fast"` \| `"portrait"` \| `"portrait-fast"` \| `"quality"` | `"fast"` |  |
 | `enhance_contrast` | boolean | `false` |  |
 | `enhance_edges` | boolean | `false` |  |
 | `close_radius` | integer | `1` | ≥ 0, ≤ 5 |
@@ -323,7 +323,7 @@ Fields marked required must be sent; every other field may be left out to use it
 | `op` | `"cutout"` | `"cutout"` |  |
 | `method` | `"auto"` \| `"chroma"` \| `"ai"` \| `"alpha"` \| `"adaptive"` | `"auto"` |  |
 | `color` | string or null | `null` | matches `^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$` |
-| `model` | `"fast"` \| `"portrait"` \| `"quality"` | `"fast"` |  |
+| `model` | `"fast"` \| `"portrait"` \| `"portrait-fast"` \| `"quality"` | `"fast"` |  |
 | `enhance_contrast` | boolean | `false` |  |
 | `enhance_edges` | boolean | `false` |  |
 | `close_radius` | integer | `0` | ≥ 0, ≤ 5 |

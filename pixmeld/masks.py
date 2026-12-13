@@ -55,8 +55,27 @@ def _modnet(img, session):
     return np.clip(output, 0, 1)
 
 
+def _ormbg(img, session):
+    # As ormbg's utils/inference.py: 1024 x 1024 bilinear, pixels in 0..1, min-max.
+    rgb = np.asarray(
+        img.convert("RGB").resize((1024, 1024), Image.Resampling.BILINEAR),
+        dtype="float32",
+    )
+    output = session.run(
+        [session.get_outputs()[0].name],
+        {session.get_inputs()[0].name: (rgb / 255).transpose(2, 0, 1)[None]},
+    )[0][0, 0]
+    span = float(np.ptp(output))
+    return (output - output.min()) / span if span else np.zeros_like(output)
+
+
 def predict_mask(img, profile="fast"):
     if profile == "portrait":
+        values = _ormbg(img, model(profile))
+        return Image.fromarray((values * 255).astype("uint8")).resize(
+            img.size, Image.Resampling.BILINEAR
+        )
+    if profile == "portrait-fast":
         values = _modnet(img, model(profile))
         return Image.fromarray((values * 255).astype("uint8")).resize(
             img.size, Image.Resampling.LANCZOS

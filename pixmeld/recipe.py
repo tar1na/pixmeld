@@ -82,7 +82,7 @@ class Cutout(Spec):
     op: Literal["cutout"] = "cutout"
     method: Literal["auto", "chroma", "ai", "alpha", "adaptive"] = "auto"
     color: Color | None = None
-    model: Literal["fast", "portrait", "quality"] = "fast"
+    model: Literal["fast", "portrait", "portrait-fast", "quality"] = "fast"
     enhance_contrast: bool = False
     enhance_edges: bool = False
     close_radius: Annotated[int, Field(ge=0, le=5)] = 0
@@ -194,7 +194,7 @@ class Portrait(Spec):
 
     @model_validator(mode="after")
     def portrait_model(self):
-        # People default to the portrait model; fast and quality stay selectable.
+        # People default to the portrait model; the other models stay selectable.
         cut = self.cutout
         if cut.method in ("ai", "adaptive") and "model" not in cut.model_fields_set:
             self.cutout = cut.model_copy(update={"model": "portrait"})

@@ -44,7 +44,9 @@ def check(*, require_auth=False, required_models=()):
         if s.strip()
     }
     if profiles.difference(cfg.MODELS):
-        raise DeploymentError("required model must be fast, portrait or quality")
+        raise DeploymentError(
+            "required model must be fast, portrait, portrait-fast or quality"
+        )
     for profile in sorted(profiles):
         state = inspect_model(profile)
         if not state["verified"]:

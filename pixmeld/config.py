@@ -38,6 +38,11 @@ MODELS = {
         175997641,
     ),
     "portrait": (
+        "ormbg",
+        "89b47dd4fa46a76e91b06affeb5ec7881894a27792e41f7dfaf69987653f31d3",
+        176182050,
+    ),
+    "portrait-fast": (
         "modnet",
         "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9",
         25888640,
@@ -47,8 +52,11 @@ _REMBG = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/"
 MODEL_URLS = {
     "fast": _REMBG + "u2netp.onnx",
     "quality": _REMBG + "u2net.onnx",
+    # ormbg's ONNX export, pinned to one revision of schirrmacher/ormbg.
+    "portrait": "https://huggingface.co/schirrmacher/ormbg/resolve/"
+    "6253b318240ef7a8670017b88d242f9f87f5abeb/ormbg.onnx",
     # MODNet's FP32 ONNX export, pinned to one revision of Xenova/modnet.
-    "portrait": "https://huggingface.co/Xenova/modnet/resolve/"
+    "portrait-fast": "https://huggingface.co/Xenova/modnet/resolve/"
     "fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx",
 }
 # Fetched by `pixmeld model fetch` without a profile: objects and portraits.
