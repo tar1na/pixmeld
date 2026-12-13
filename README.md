@@ -38,10 +38,10 @@ Use Docker Engine and Docker Compose 2.23.1 or later on Linux (x86-64 or arm64).
 mkdir pixmeld && cd pixmeld
 curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.yaml
 docker compose up -d --wait
-docker compose exec pixmeld pixmeld model fetch fast
+docker compose exec pixmeld pixmeld model fetch
 ```
 
-The server listens on `localhost:8000`. The last command downloads the small U²-Net model once and verifies its checksum. You can skip it for tasks like resizing or converting files.
+The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and, from the next release, MODNet for portraits (about 30 MB together). You can skip it for tasks like resizing or converting files.
 
 To cut out a product, put a photo called `photo.jpg` in the current directory and run this command.
 
@@ -58,7 +58,7 @@ Use Python 3.12 to 3.14 on Linux or macOS. For AI cutouts on an Intel Mac, use 3
 
 ```sh
 pipx install "pixmeld[ai]"
-pixmeld model fetch fast
+pixmeld model fetch
 pixmeld serve
 ```
 
@@ -66,7 +66,7 @@ You can also install with `uv tool install "pixmeld[ai]"`. The server stores job
 
 ### Try the speaker example
 
-The speaker recipe uses the larger `quality` model. In the directory with your Compose file, fetch it once.
+The speaker recipe for 0.2.4 uses the larger `quality` model. From the next release, speaker cards use the portrait model that the quick start already fetches. In the directory with your Compose file, fetch the `quality` model once.
 
 ```sh
 docker compose exec pixmeld pixmeld model fetch quality
@@ -145,7 +145,7 @@ The ten requests took **5.86 seconds** on a Mac with an Intel Core i9-9880H and 
 | Second speaker portrait | 1 | 1.85 s |
 | Sponsor logos on two backgrounds | 8 | 0.09–0.15 s |
 
-This [earlier run](docs/images/demo/run.json) used a source checkout on macOS 15 with Python 3.11.15. The time covers the API calls only. Peak memory across the server processes was about 1.6 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout) with the `quality` model and use [the demo script](scripts/batch_demo.py).
+This [earlier run](docs/images/demo/run.json) used a source checkout on macOS 15 with Python 3.11.15. The time covers the API calls only. Peak memory across the server processes was about 1.6 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
 
 ## Using PixMeld in an application
 
@@ -183,7 +183,7 @@ The [example script](scripts/readme_examples.py) reproduces these results. The c
 <details>
 <summary>Use a solid color or your own background for a staff photo</summary>
 
-The same portrait works against a plain color or a photo. Here the recipe softens the terrace in the background and adds a small shadow behind the subject. Both requests use the `quality` model.
+The same portrait works against a plain color or a photo. Here the recipe softens the terrace in the background and adds a small shadow behind the subject. Both images use the portrait model, the default for portraits from the next release. Version 0.2.4 uses the `fast` model unless the cutout sets `"model":"quality"`.
 
 <table>
 <tr>
@@ -200,12 +200,12 @@ The same portrait works against a plain color or a photo. Here the recipe soften
 # On a brand color
 curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
   -F file=@headshot.jpg \
-  -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait.png
+  -F 'options={"layout":{"width":800,"height":960,"background":"#dce4ef","headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait.png
 
 # On an uploaded background
 curl --fail-with-body -sS http://localhost:8000/v1/images/portrait \
   -F file=@headshot.jpg -F background=@terrace.jpg \
-  -F 'options={"cutout":{"method":"ai","model":"quality"},"layout":{"width":800,"height":960,"background_asset":"background","background_blur":6,"headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait-terrace.png
+  -F 'options={"layout":{"width":800,"height":960,"background_asset":"background","background_blur":6,"headroom":0.08,"fill_below_headroom":true,"shadow":true}}' -o portrait-terrace.png
 ```
 
 </details>
@@ -333,7 +333,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 
 In an earlier test on the same Intel Mac, the median time for an AI portrait was **663 ms** with the fast model and **1,452 ms** with the quality model. These were warm requests on version 0.2.0rc1. The [benchmark report](bench/README.md) includes the full timings, memory use and instructions for measuring your own setup.
 
-Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). The smaller model kept more of a dark jacket in one shot. The larger model handled the edges of the hair better in another. Try both on the kinds of images you expect to receive.
+Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (MODNet) traced the outline best and was the only one to drop the flag behind a speaker; it becomes the default for portraits in the next release. It only knows people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
 
 ## Documentation
 

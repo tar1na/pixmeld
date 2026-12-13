@@ -37,7 +37,30 @@ def model(profile):
     return _session
 
 
+# MODNet's input: the long side at this size, both sides multiples of 32.
+PORTRAIT_SIDE = 768
+
+
+def _modnet(img, session):
+    w, h = img.size
+    scale = PORTRAIT_SIDE / max(w, h)
+    size = tuple(max(32, round(side * scale / 32) * 32) for side in (w, h))
+    rgb = np.asarray(
+        img.convert("RGB").resize(size, Image.Resampling.BILINEAR), dtype="float32"
+    )
+    tensor = (rgb / 127.5 - 1).transpose(2, 0, 1)[None]
+    output = session.run(
+        [session.get_outputs()[0].name], {session.get_inputs()[0].name: tensor}
+    )[0][0, 0]
+    return np.clip(output, 0, 1)
+
+
 def predict_mask(img, profile="fast"):
+    if profile == "portrait":
+        values = _modnet(img, model(profile))
+        return Image.fromarray((values * 255).astype("uint8")).resize(
+            img.size, Image.Resampling.LANCZOS
+        )
     # U2NETP input and output convention from rembg (see licenses/rembg-MIT.txt).
     rgb = np.asarray(img.convert("RGB").resize((320, 320), Image.Resampling.LANCZOS))
     pixels = rgb / max(int(rgb.max()), 1)

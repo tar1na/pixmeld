@@ -37,7 +37,22 @@ MODELS = {
         "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491",
         175997641,
     ),
+    "portrait": (
+        "modnet",
+        "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9",
+        25888640,
+    ),
 }
+_REMBG = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/"
+MODEL_URLS = {
+    "fast": _REMBG + "u2netp.onnx",
+    "quality": _REMBG + "u2net.onnx",
+    # MODNet's FP32 ONNX export, pinned to one revision of Xenova/modnet.
+    "portrait": "https://huggingface.co/Xenova/modnet/resolve/"
+    "fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx",
+}
+# Fetched by `pixmeld model fetch` without a profile: objects and portraits.
+DEFAULT_MODELS = ("fast", "portrait")
 
 
 def model_path(profile="fast"):

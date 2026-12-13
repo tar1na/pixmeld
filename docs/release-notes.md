@@ -4,6 +4,7 @@ This release adds an MCP server for AI agents. It targets a single Linux CPU hos
 
 ## Unreleased
 
+- Portraits default to a new `portrait` model, MODNet (25.9 MB, Apache-2.0). On the three people in the [portrait comparison](https://github.com/tar1na/pixmeld/blob/main/bench/quality-report.md) it reached a mean IoU of .984, against .920 for `fast` and .895 for `quality`, and it was the only model to remove the flag behind a speaker. It only knows people, so `remove-background.v1` and other cutouts keep `fast`. A `portrait.v1` cutout that names `fast` or `quality` keeps that model. `pixmeld model fetch` with no profile now downloads both `fast` and `portrait`, and `PIXMELD_REQUIRED_MODELS` accepts `portrait`.
 - Chroma cutouts, which logos use by default, handle anti-aliased outer edges better. Edge alpha is estimated from the blend between the background and the nearby logo color, and edge pixels take the logo color, so a logo cut from white no longer keeps a pale outline on a dark page. On a set of 76 generated logos with known transparency, the alpha error along edges fell by about a third and the fringe error by about 40%; colors away from the edge are unchanged. A 5-megapixel cutout takes about 30% longer.
 
 ## Changes in 0.2.4

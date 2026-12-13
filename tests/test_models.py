@@ -1,0 +1,106 @@
+import hashlib
+import io
+import sys
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from pixmeld import cli, config, masks
+from pixmeld.preflight import DeploymentError, check
+from pixmeld.recipe import Recipe
+
+
+def cutout(op):
+    return Recipe.model_validate({"operations": [op]}).operations[0].cutout
+
+
+def test_portraits_default_to_the_portrait_model():
+    assert cutout({"op": "portrait.v1"}).model == "portrait"
+    assert cutout({"op": "portrait.v1", "cutout": {"method": "adaptive"}}).model == (
+        "portrait"
+    )
+    explicit = {"op": "portrait.v1", "cutout": {"method": "ai", "model": "quality"}}
+    assert cutout(explicit).model == "quality"
+    chroma = cutout({"op": "portrait.v1", "cutout": {"method": "chroma"}})
+    assert chroma.method == "chroma" and chroma.model == "fast"
+    # Objects keep u2net.
+    assert cutout({"op": "remove-background.v1"}).model == "fast"
+    saved = Recipe.model_validate({"operations": [{"op": "portrait.v1"}]})
+    again = Recipe.model_validate_json(saved.model_dump_json())
+    assert again.operations[0].cutout.model == "portrait"
+
+
+def test_portrait_inference_input_and_output(monkeypatch):
+    seen = {}
+
+    class Port:
+        name = "input"
+
+    class Session:
+        def get_inputs(self):
+            return [Port()]
+
+        def get_outputs(self):
+            return [Port()]
+
+        def run(self, names, feeds):
+            x = feeds["input"]
+            seen["shape"], seen["range"] = x.shape, (float(x.min()), float(x.max()))
+            out = np.full((1, 1) + x.shape[2:], 1.5, "float32")
+            out[..., : x.shape[3] // 2] = -0.5
+            return [out]
+
+    monkeypatch.setattr(masks, "model", lambda profile: Session())
+    img = Image.new("RGB", (1200, 800), "white")
+    img.paste((0, 0, 0), (0, 0, 600, 800))
+    mask = masks.predict_mask(img, "portrait")
+    # Long side 768, both sides multiples of 32, pixels scaled to -1..1.
+    assert seen["shape"] == (1, 3, 512, 768)
+    assert seen["range"] == (-1.0, 1.0)
+    # The output is clipped to 0..1 without stretching, then sized to the photo.
+    assert mask.size == (1200, 800)
+    assert mask.getpixel((100, 400)) == 0 and mask.getpixel((1100, 400)) == 255
+
+
+def test_model_fetch_defaults_to_fast_and_portrait(monkeypatch):
+    fetched = []
+    monkeypatch.setattr(cli, "fetch_model", fetched.append)
+    monkeypatch.setattr(sys, "argv", ["pixmeld", "model", "fetch"])
+    cli.main()
+    assert fetched == ["fast", "portrait"]
+    monkeypatch.setattr(sys, "argv", ["pixmeld", "model", "fetch", "quality"])
+    cli.main()
+    assert fetched[-1] == "quality"
+
+
+def test_portrait_model_download_is_pinned(tmp_path, monkeypatch, capsys):
+    data = b"modnet weights"
+    monkeypatch.setenv("U2NET_HOME", str(tmp_path))
+    monkeypatch.setitem(
+        config.MODELS,
+        "portrait",
+        ("modnet", hashlib.sha256(data).hexdigest(), len(data)),
+    )
+    urls = []
+
+    def urlopen(url, timeout):
+        urls.append(url)
+        return io.BytesIO(data)
+
+    monkeypatch.setattr(cli.urllib.request, "urlopen", urlopen)
+    cli.fetch_model("portrait")
+    assert urls == [config.MODEL_URLS["portrait"]]
+    assert "fa2fa546052fba4c08921230a26cc69a333fca12" in urls[0]
+    assert (tmp_path / "modnet.onnx").read_bytes() == data
+
+
+def test_preflight_knows_the_portrait_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("PIXMELD_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("U2NET_HOME", str(tmp_path / "weights"))
+    monkeypatch.setenv("PIXMELD_REQUIRED_MODELS", "portrait")
+    with pytest.raises(DeploymentError, match="pixmeld model fetch portrait"):
+        check()
+    monkeypatch.setenv("PIXMELD_REQUIRED_MODELS", "huge")
+    with pytest.raises(DeploymentError, match="fast, portrait or quality"):
+        check()

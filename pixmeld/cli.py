@@ -8,8 +8,8 @@ from . import config as cfg
 
 
 def fetch_model(profile="fast"):
-    model, digest, size = cfg.MODELS[profile]
-    url = f"https://github.com/danielgatis/rembg/releases/download/v0.0.0/{model}.onnx"
+    _, digest, size = cfg.MODELS[profile]
+    url = cfg.MODEL_URLS[profile]
     path = cfg.model_path(profile)
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -40,7 +40,12 @@ def main():
     serve.add_argument("--port", default=8000, type=int)
     models = commands.add_parser("model")
     models.add_argument("action", choices=["fetch"])
-    models.add_argument("profile", nargs="?", choices=cfg.MODELS, default="fast")
+    models.add_argument(
+        "profile",
+        nargs="?",
+        choices=cfg.MODELS,
+        help="fast, portrait or quality (default: fast and portrait)",
+    )
     check_cmd = commands.add_parser(
         "preflight", help="verify storage, credentials and required model files"
     )
@@ -79,7 +84,8 @@ def main():
         )
         return
     if args.command == "model":
-        fetch_model(args.profile)
+        for profile in [args.profile] if args.profile else cfg.DEFAULT_MODELS:
+            fetch_model(profile)
     else:
         import uvicorn
 

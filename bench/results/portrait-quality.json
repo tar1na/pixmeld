@@ -1,4 +1,28 @@
 {
+  "portrait": {
+    "cases": {
+      "daley": {
+        "iou": 0.9979,
+        "boundary_f1": 1.0
+      },
+      "harris": {
+        "iou": 0.9937,
+        "boundary_f1": 0.9438
+      },
+      "joplin": {
+        "iou": 0.9174,
+        "boundary_f1": 0.6975
+      },
+      "powell": {
+        "iou": 0.9607,
+        "boundary_f1": 0.8616
+      }
+    },
+    "mean": {
+      "iou": 0.9674,
+      "boundary_f1": 0.8757
+    }
+  },
   "fast": {
     "cases": {
       "daley": {

@@ -82,7 +82,7 @@ class Cutout(Spec):
     op: Literal["cutout"] = "cutout"
     method: Literal["auto", "chroma", "ai", "alpha", "adaptive"] = "auto"
     color: Color | None = None
-    model: Literal["fast", "quality"] = "fast"
+    model: Literal["fast", "portrait", "quality"] = "fast"
     enhance_contrast: bool = False
     enhance_edges: bool = False
     close_radius: Annotated[int, Field(ge=0, le=5)] = 0
@@ -185,10 +185,20 @@ class Canvas(Spec):
 class Portrait(Spec):
     trim_region: Region = "all"
     op: Literal["portrait.v1"] = "portrait.v1"
-    cutout: Cutout = Field(default_factory=lambda: Cutout(method="ai"))
+    cutout: Cutout = Field(
+        default_factory=lambda: Cutout(method="ai", model="portrait")
+    )
     layout: Canvas = Field(default_factory=Canvas)
     clean_lower_edge: bool = False
     flip_portrait: bool = False
+
+    @model_validator(mode="after")
+    def portrait_model(self):
+        # People default to the portrait model; fast and quality stay selectable.
+        cut = self.cutout
+        if cut.method in ("ai", "adaptive") and "model" not in cut.model_fields_set:
+            self.cutout = cut.model_copy(update={"model": "portrait"})
+        return self
 
 
 class Logo(Spec):

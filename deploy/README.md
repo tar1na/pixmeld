@@ -100,7 +100,7 @@ docker compose run --rm --no-deps pixmeld pixmeld model fetch fast
 docker compose run --rm --no-deps pixmeld pixmeld preflight --require-auth --require-model fast
 ```
 
-For the HTTPS layout, run these commands as in the steps above, with `sudo` and `-f compose.https.yaml`. Also add `PIXMELD_REQUIRED_MODELS=fast` (or `fast,quality` after provisioning both) to .env and recreate the service. Missing or invalid required weights fail startup with a repair command. In the local layout omit --require-auth when checking storage and model availability.
+For the HTTPS layout, run these commands as in the steps above, with `sudo` and `-f compose.https.yaml`. Also add `PIXMELD_REQUIRED_MODELS=fast` (or `fast,quality` after provisioning both) to .env and recreate the service. From the next release, `portrait.v1` defaults to the portrait model; provision it with `pixmeld model fetch portrait` and add it to the required models if you serve portraits. Missing or invalid required weights fail startup with a repair command. In the local layout omit --require-auth when checking storage and model availability.
 
 Before upgrading, stop the application and back up the entire PixMeld data volume. Keep the previous pinned Compose file, keys and backup. Start the new pinned file and verify readiness, a stored result and a new render. To roll back, restore the backup onto a separate volume and use the prior file. Keep the candidate volume for any jobs created after the backup.
 
