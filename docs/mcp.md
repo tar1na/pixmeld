@@ -4,7 +4,7 @@
 
 It works in two ways:
 
-- **On your machine, with no server:** `pixmeld mcp --local` runs PixMeld's image engine inside the MCP process. The first time a task needs a model, it is downloaded to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checked against its pinned SHA-256; later calls reuse it. This needs PixMeld 0.3.1 or later.
+- **On your machine, with no server:** `pixmeld mcp --local` runs PixMeld's image engine inside the MCP process. The first time a task needs a model, it is downloaded to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checked against its pinned SHA-256; later calls reuse it. This needs PixMeld 0.3.2 or later.
 - **Through a PixMeld server:** `pixmeld mcp` sends each image to a server over the HTTP API, on this machine or elsewhere: the [Docker quick start](../README.md#quick-start), `pixmeld serve`, or a [shared HTTPS server](../deploy/README.md#shared-https-server). `PIXMELD_URL` sets the server (default `http://127.0.0.1:8000`) and `PIXMELD_API_KEY` its key.
 
 ## Install

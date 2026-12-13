@@ -84,7 +84,7 @@ The server stores jobs, results and models in `.pixmeld` in the current director
 The speaker recipe uses the portrait model that the quick start already fetched. With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
 
 ```sh
-base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.1
+base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.2
 mkdir -p speakers cards
 curl -fsSL "$base/examples/speaker-card.json" -o speaker-card.json
 curl -fsSL "$base/docs/images/demo/backdrop.jpg" -o backdrop.jpg
