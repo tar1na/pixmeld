@@ -32,7 +32,7 @@ Both photos show the speaker from the waist up. PixMeld frames the whole cutout,
 
 ### Docker
 
-Use Docker Engine and Docker Compose 2.23.1 or later on Linux (x86-64 or arm64). The release includes a prebuilt image. You can also [install the Python package](#without-docker) on Linux or macOS.
+For a Linux server (x86-64 or arm64), use Docker Engine and Docker Compose 2.23.1 or later. The release includes a prebuilt image. On a Mac or a Windows PC you don't need Docker: [install with uv](#without-docker-mac-windows-and-linux) instead.
 
 ```sh
 mkdir pixmeld && cd pixmeld
@@ -52,17 +52,32 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 
 Open `result.png` to see the cutout on a transparent background. You can also try the endpoints in the interactive API docs at `http://localhost:8000/docs`.
 
-### Without Docker
+### Without Docker (Mac, Windows and Linux)
 
-Use Python 3.12 to 3.14 on Linux or macOS. For AI cutouts on an Intel Mac, use 3.12 or 3.13.
+[uv](https://docs.astral.sh/uv/) installs PixMeld together with the Python it needs, so nothing else has to be installed first.
+
+On a Mac or Linux, in Terminal:
 
 ```sh
-pipx install "pixmeld[ai]"
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+Open a new terminal so the `pixmeld` command is found. To use PixMeld from Claude, Codex or Grok Build, [connect your agent](#from-an-ai-agent-mcp); it needs no server. To run the HTTP server, fetch the default models once and start it:
+
+```sh
 pixmeld model fetch
 pixmeld serve
 ```
 
-You can also install with `uv tool install "pixmeld[ai]"`. The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location.
+The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location. `pipx install "pixmeld[ai,mcp]"` works too, with Python 3.12 to 3.14 (3.12 or 3.13 for AI cutouts on an Intel Mac). CI checks these steps on Windows and on macOS with Apple silicon.
 
 ### Try the speaker example
 
@@ -160,15 +175,27 @@ curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@photo.jpg \
 
 ### From an AI agent (MCP)
 
-The [MCP integration](docs/mcp.md) lets Claude Code, Claude Desktop and Cursor send local files to a running PixMeld server and save the results. You’ll need PixMeld 0.2.4 or later and a running server.
+With PixMeld [installed with uv](#without-docker-mac-windows-and-linux), Claude, Codex and Grok Build can use it directly. `pixmeld mcp --local` runs over stdio and processes images on your machine, without a server. The first time a task needs a model, it downloads it to `~/.pixmeld/models` and checks its checksum.
 
-If you have [uv](https://docs.astral.sh/uv/) installed, you can connect Claude Code with this command.
+Claude Code:
 
 ```sh
-claude mcp add pixmeld -- uvx --from "pixmeld[mcp]>=0.2.4" pixmeld mcp
+claude mcp add pixmeld -- pixmeld mcp --local
 ```
 
-Try asking the agent to resize the photos in a folder to 640 pixels wide and save the WebP copies in a new folder.
+Codex:
+
+```sh
+codex mcp add pixmeld -- pixmeld mcp --local
+```
+
+Grok Build:
+
+```sh
+grok mcp add pixmeld -- pixmeld mcp --local
+```
+
+For Claude Desktop and other apps configured with a JSON file, or to use a shared PixMeld server instead, see [Using PixMeld from AI agents](docs/mcp.md). Then ask the agent, for example, to cut out the product photos in a folder and save transparent PNGs in a new folder.
 
 ## More examples
 

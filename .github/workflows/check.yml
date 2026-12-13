@@ -71,6 +71,52 @@ jobs:
           file agent.png | grep 'PNG image data'
       - if: failure()
         run: cat "$RUNNER_TEMP/serve.log" || true
+  desktop:
+    # Mac and Windows without Docker, installed the way the README says: uv's
+    # installer, uv tool install, then the server, the MCP server and --local.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+          "$env:USERPROFILE\.local\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Install uv (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install PixMeld and fetch the default models
+        shell: bash
+        run: |
+          uv tool install --python 3.13 ".[ai,mcp]"
+          pixmeld model fetch
+      - name: Serve, cut out a product and a portrait, and use the MCP server
+        shell: bash
+        run: |
+          pixmeld serve > serve.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:8000/ready > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/ready
+          curl --fail-with-body -sS http://127.0.0.1:8000/v1/images/remove-background \
+            -F file=@docs/images/examples/product-before.jpg -o mug.png
+          curl --fail-with-body -sS http://127.0.0.1:8000/v1/images/portrait \
+            -F file=@docs/images/examples/portrait-before.jpg -o portrait.png
+          uv run --no-project --with "mcp>=2.3,<3" python scripts/platform_smoke.py pixmeld mcp
+      - name: Use pixmeld mcp --local, with no server and no models yet
+        shell: bash
+        run: |
+          export PIXMELD_DATA="$PWD/local-data"
+          uv run --no-project --with "mcp>=2.3,<3" python scripts/platform_smoke.py pixmeld mcp --local
+          ls local-data/models
+      - if: failure()
+        shell: bash
+        run: tail -n 60 serve.log || true
   container:
     # Each platform is built once, natively, with attestations, and that exact
     # digest is what the steps below test.
@@ -228,7 +274,7 @@ jobs:
           if-no-files-found: error
 
   stage:
-    needs: [tests, macos, container]
+    needs: [tests, macos, desktop, container]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

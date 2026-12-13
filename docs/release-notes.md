@@ -4,6 +4,11 @@ This release improves cutouts. Portraits default to a new model, ormbg, every AI
 
 Portraits take longer and need more memory than in 0.2.4: about 4.5 s per 1200 × 800 photo on one CPU thread and about 1.2 GB in the model worker while ormbg runs. Use `"model":"portrait-fast"` for about 1.8 s and less memory. After upgrading, run `pixmeld model fetch` to add the portrait model.
 
+## Unreleased
+
+- `pixmeld mcp --local` lets Claude, Codex, Grok Build and other MCP clients use PixMeld without a server: it runs the image engine in the MCP process, downloads each model the first time a task needs it to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checks it against its pinned SHA-256. Calls run one at a time, and download progress goes to stderr so the MCP conversation stays clean.
+- PixMeld installs and runs on Windows without Docker: `uv tool install "pixmeld[ai,mcp]"`, then `pixmeld model fetch` and `pixmeld serve` or `pixmeld mcp --local`. Model downloads no longer rename a file that is still open, which Windows refused, and model files are verified by size and modification time on Windows, where a path and an open file report other fields differently. A new CI job checks these steps on Windows and macOS.
+
 ## Changes in 0.3.0
 
 - Portraits default to a new `portrait` model, ormbg (176 MB, Apache-2.0). With edge refinement it reached a mean IoU of .995 and boundary F1 of .985 on the three people in the [portrait comparison](https://github.com/tar1na/pixmeld/blob/main/bench/quality-report.md), against .921 and .846 for `fast`, and it removed the flag behind a speaker. MODNet is available as the faster `portrait-fast`. These models only know people, so `remove-background.v1` and other cutouts keep `fast`, and a `portrait.v1` cutout that names a model keeps it. `pixmeld model fetch` with no profile now downloads `fast` and `portrait`, and `PIXMELD_REQUIRED_MODELS` accepts every profile.

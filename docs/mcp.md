@@ -1,41 +1,89 @@
 # Using PixMeld from AI agents (MCP)
 
-`pixmeld mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for agents such as Claude Code, Claude Desktop and Cursor. The agent starts it on your machine and talks to it over stdio. Each tool reads an image from a local file, sends it to a PixMeld server over the HTTP API and writes the result to a local file, so the agent can work on the files in your folders while the processing runs on a PixMeld server, on the same machine or elsewhere.
+`pixmeld mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for agents such as Claude Code, Claude Desktop, Codex and Grok Build. The agent starts it on your machine and talks to it over stdio. Each tool reads an image from a local file and writes the result to a local file, so the agent can work on the files in your folders.
 
-It needs PixMeld 0.2.4 or later and a running PixMeld server: the [Docker quick start](../README.md#quick-start), `pixmeld serve`, or a [shared HTTPS server](../deploy/README.md#shared-https-server).
+It works in two ways:
+
+- **On your machine, with no server:** `pixmeld mcp --local` runs PixMeld's image engine inside the MCP process. The first time a task needs a model, it is downloaded to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checked against its pinned SHA-256; later calls reuse it. This needs PixMeld 0.3.1 or later.
+- **Through a PixMeld server:** `pixmeld mcp` sends each image to a server over the HTTP API, on this machine or elsewhere: the [Docker quick start](../README.md#quick-start), `pixmeld serve`, or a [shared HTTPS server](../deploy/README.md#shared-https-server). `PIXMELD_URL` sets the server (default `http://127.0.0.1:8000`) and `PIXMELD_API_KEY` its key.
+
+## Install
+
+[uv](https://docs.astral.sh/uv/) installs PixMeld and the Python it needs. On a Mac or Linux:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+Open a new terminal afterwards so the `pixmeld` command is found. `uv tool dir --bin` prints the folder it is in, which desktop apps need below.
 
 ## Connect an agent
 
-The `mcp` extra adds the MCP library. With [uv](https://docs.astral.sh/uv/), `uvx` runs the command without a separate install.
-
-Claude Code:
+### Claude Code
 
 ```sh
-claude mcp add pixmeld -- uvx --from "pixmeld[mcp]" pixmeld mcp
+claude mcp add pixmeld -- pixmeld mcp --local
 ```
 
-For a server that is not on `http://127.0.0.1:8000`, or that requires an API key:
+### Codex
 
 ```sh
-claude mcp add pixmeld -e PIXMELD_URL=https://images.example.org -e PIXMELD_API_KEY=your-key \
-  -- uvx --from "pixmeld[mcp]" pixmeld mcp
+codex mcp add pixmeld -- pixmeld mcp --local
 ```
 
-Claude Desktop, Cursor and other clients take the same command in their MCP configuration file:
+This writes the server to `~/.codex/config.toml`, which you can also edit directly:
+
+```toml
+[mcp_servers.pixmeld]
+command = "pixmeld"
+args = ["mcp", "--local"]
+```
+
+### Grok Build
+
+```sh
+grok mcp add pixmeld -- pixmeld mcp --local
+```
+
+This writes the server to `~/.grok/config.toml` in the same `[mcp_servers.pixmeld]` form as Codex. Grok Build also picks up servers you have already added for Claude Code or Cursor.
+
+### Claude Desktop and other apps
+
+Apps configured with a JSON file take the same command. Desktop apps do not see the folders your terminal adds to `PATH`, so give the full path that `uv tool dir --bin` prints. For Claude Desktop the file is `~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac and `%APPDATA%\Claude\claude_desktop_config.json` on Windows; restart the app after editing it.
 
 ```json
 {
   "mcpServers": {
     "pixmeld": {
-      "command": "uvx",
-      "args": ["--from", "pixmeld[mcp]", "pixmeld", "mcp"],
-      "env": {"PIXMELD_URL": "http://127.0.0.1:8000"}
+      "command": "/Users/you/.local/bin/pixmeld",
+      "args": ["mcp", "--local"]
     }
   }
 }
 ```
 
-If PixMeld is installed with `pipx install "pixmeld[ai,mcp]"`, the command is just `pixmeld mcp`. `pixmeld mcp --url URL` overrides `PIXMELD_URL`.
+On Windows it is like `C:\Users\you\.local\bin\pixmeld.exe`, written with doubled backslashes inside JSON: `"C:\\Users\\you\\.local\\bin\\pixmeld.exe"`.
+
+### Using a PixMeld server instead
+
+Leave out `--local` and give the server's address, and its key if it requires one:
+
+```sh
+claude mcp add pixmeld -e PIXMELD_URL=https://images.example.org -e PIXMELD_API_KEY=your-key \
+  -- pixmeld mcp
+codex mcp add pixmeld --env PIXMELD_URL=https://images.example.org --env PIXMELD_API_KEY=your-key \
+  -- pixmeld mcp
+```
+
+In Grok Build's `~/.grok/config.toml`, and in JSON files, set the same two variables under `env`. `pixmeld mcp --url URL` also overrides `PIXMELD_URL`. Without installing anything, `uvx --from "pixmeld[mcp]" pixmeld mcp` runs the server mode from a fresh environment each time.
 
 ## Tools
 
@@ -52,4 +100,4 @@ Relative paths resolve against the folder the agent started `pixmeld mcp` in, so
 
 ## Security
 
-The tools run with the permissions of the user running `pixmeld mcp`. They only upload files that are images or PDFs, so a misled agent cannot send other files, such as keys, to the server. They only write files with an image extension (.png, .jpg, .jpeg, .webp or .gif), never through a symlink, and never over an existing file unless the agent passes `overwrite: true`. Point `PIXMELD_URL` only at a server you trust, and use HTTPS for a server on another machine. Agents usually ask before running a tool that writes files; the tools declare that they change files.
+The tools run with the permissions of the user running `pixmeld mcp`. With `--local`, images never leave your machine; only the models are downloaded, from the pinned addresses in PixMeld's configuration. They only upload files that are images or PDFs, so a misled agent cannot send other files, such as keys, to the server. They only write files with an image extension (.png, .jpg, .jpeg, .webp or .gif), never through a symlink, and never over an existing file unless the agent passes `overwrite: true`. Point `PIXMELD_URL` only at a server you trust, and use HTTPS for a server on another machine. Agents usually ask before running a tool that writes files; the tools declare that they change files.
