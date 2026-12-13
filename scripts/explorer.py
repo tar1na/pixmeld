@@ -20,6 +20,8 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from pixmeld import recipe as recipe_models  # noqa: E402
+from pixmeld.endpoints import TASKS  # noqa: E402
 from pixmeld.recipe import Recipe  # noqa: E402
 
 OUT = ROOT / "docs/explorer"
@@ -45,7 +47,7 @@ ENTRIES = [
         "summary": "Cut the main subject out of a photo with the fast AI model, close pinholes in the mask and crop to the largest subject.",
         "notes": [
             "Runs on the CPU and works offline once `pixmeld model fetch` has downloaded the model.",
-            "Set `trim` to null to keep the full frame, or `close_radius` to 0 to keep every hole.",
+            "Set `trim` to null to keep the full frame, or `cutout.close_radius` to 0 to keep every hole.",
             "For busy scenes set `cutout.precise` to true: SAM 2.1 redraws the object inside the model's box. It needs `pixmeld model fetch precise`.",
         ],
     },
@@ -474,7 +476,14 @@ def describe(defs, name, depth=0):
             if "$ref" in s:
                 kinds.append("object")
             elif "enum" in s or "const" in s:
-                kinds.append(" | ".join(map(str, s.get("enum", [s.get("const")]))))
+                kinds.append(
+                    " | ".join(
+                        (
+                            v if isinstance(v, str) else json.dumps(v)
+                            for v in s.get("enum", [s.get("const")])
+                        )
+                    )
+                )
             else:
                 kinds.append(s.get("type", "any"))
         limits = [
@@ -511,7 +520,16 @@ def operations(entry):
         return json.loads((ROOT / entry["example"]).read_text())["operations"]
     if "recipe" in entry:
         return entry["recipe"]
-    return [{"op": entry["op"], **entry["options"]}]
+    step = {"op": entry["op"], **entry["options"]}
+    if entry.get("task"):
+        # Spell out what the task fixes beyond the operation's defaults, so the
+        # recipe does the same as the task (thumbnail never enlarges).
+        model = TASK_MODELS[entry["task"]]
+        task = model.model_validate(entry["options"]).model_dump(mode="json")
+        base = getattr(recipe_models, OP_MODEL[entry["op"]])
+        plain = base.model_validate(entry["options"]).model_dump(mode="json")
+        step |= {k: v for k, v in task.items() if plain.get(k) != v}
+    return [step]
 
 
 def output(entry):
@@ -589,10 +607,27 @@ def samples(entry):
     }
 
 
+TASK_MODELS = {task.slug: task.options for task in TASKS}
+
+
+def fields(defs, entry, ops):
+    if len(ops) > 1:
+        return None
+    if not entry.get("task"):
+        return describe(defs, OP_MODEL[ops[0]])
+    # The task's own model, with its defaults; texts come from the operation's model.
+    schema = TASK_MODELS[entry["task"]].model_json_schema()
+    return describe({**defs, OP_MODEL[ops[0]]: schema}, OP_MODEL[ops[0]])
+
+
 def catalog():
     defs = Recipe.model_json_schema()["$defs"]
-    sizes_file = OUT / "img/sizes.json"
-    sizes = json.loads(sizes_file.read_text()) if sizes_file.exists() else {}
+    rendered_file = OUT / "img/rendered.json"
+    rendered = (
+        json.loads(rendered_file.read_text())
+        if rendered_file.exists()
+        else {"version": None, "sizes": {}}
+    )
     entries = []
     for entry in ENTRIES:
         Recipe.model_validate(
@@ -609,12 +644,12 @@ def catalog():
                 "summary": entry["summary"],
                 "notes": entry["notes"],
                 "samples": samples(entry),
-                "fields": describe(defs, OP_MODEL[ops[0]]) if len(ops) == 1 else None,
+                "fields": fields(defs, entry, ops),
                 "images": {
                     "before": f"img/{entry['id']}-before.webp",
                     "after": f"img/{entry['id']}-after.webp",
                 },
-                "sizes": sizes.get(entry["id"]),
+                "sizes": rendered["sizes"].get(entry["id"]),
                 "backdrop": entry.get("backdrop", "dark"),
             }
         )
@@ -622,6 +657,7 @@ def catalog():
         "version": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"][
             "version"
         ],
+        "rendered_with": rendered["version"],
         "categories": CATEGORIES,
         "entries": entries,
         "output": describe(defs, "Output"),
@@ -709,7 +745,10 @@ def images():
         save(result, folder / f"{entry['id']}-after.webp")
         sizes[entry["id"]] = [list(source.size), list(result.size)]
         print(entry["id"], source.size, "→", result.size, flush=True)
-    (folder / "sizes.json").write_text(json.dumps(sizes, indent=1) + "\n")
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    (folder / "rendered.json").write_text(
+        json.dumps({"version": version, "sizes": sizes}, indent=1) + "\n"
+    )
 
 
 def main():

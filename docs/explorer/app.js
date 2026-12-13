@@ -13,7 +13,7 @@
   const show = (value) => (value === null || value === undefined ? "—" : typeof value === "string" ? value : JSON.stringify(value));
 
   $("release").textContent = "v" + data.version;
-  $("version").textContent = data.version;
+  $("version").textContent = data.rendered_with;
 
   for (const category of data.categories) {
     const option = document.createElement("option");
