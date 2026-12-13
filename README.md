@@ -335,6 +335,29 @@ In an earlier test on the same Intel Mac, the median time for an AI portrait was
 
 Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (MODNet) traced the outline best and was the only one to drop the flag behind a speaker; it becomes the default for portraits in the next release. It only knows people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
 
+### Compared with similar tools
+
+I ran PixMeld against rembg 2.0.92, bgone 0.6.0 and pixel on the same inputs, each with its own released code on one CPU thread of the same Intel Mac. The portrait scores are the means over the three people in the comparison above. The logos were generated, so their true transparency is known: 76 images on solid colors, as JPEGs and as paper scans. The [comparison report](bench/tools-report.md) has the method, the results by input and the commands to repeat it.
+
+| Portraits | IoU | Boundary F1 | Time per photo | Model file |
+|---|---:|---:|---:|---:|
+| PixMeld portrait model | .984 | .935 | 0.69 s | 26 MB |
+| PixMeld fast | .920 | .845 | 0.55 s | 4.6 MB |
+| rembg u2net, its default | .895 | .835 | 1.20 s | 176 MB |
+| rembg isnet-general-use | .994 | .971 | 3.35 s | 179 MB |
+| rembg birefnet-portrait | .995 | .990 | 37 s | 973 MB |
+
+rembg's two largest models traced the people more closely, at about 5 and 54 times the time per photo. PixMeld's portrait model was the most accurate of the models that took under a second.
+
+| Logos | IoU | Edge error | Halo on a new background | Logo lost | Time per logo |
+|---|---:|---:|---:|---:|---:|
+| PixMeld | .955 | 14.2 | 4.8 | 0.2% | 47 ms |
+| pixel, smooth mode | .890 | 23.4 | 7.9 | 0.8% | 103 ms |
+| bgone with `--fg auto` | .852 | 26.7 | 14.9 | 6.2% | 114 ms |
+| pixel, logo mode | .647 | 60.6 | 19.7 | 0.04% | 137 ms |
+
+Edge error is the alpha error out of 255 along the outline. The halo column is the color error when the result is placed on light and dark backgrounds.
+
 ## Documentation
 
 - [Tasks, recipes and jobs](docs/usage.md) · [Image endpoints](docs/image-endpoints.md) · [HTTP API](docs/api.md) · [OpenAPI schema](docs/openapi.json)
