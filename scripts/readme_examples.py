@@ -59,7 +59,6 @@ EXAMPLES = {
         "/v1/images/portrait",
         {
             "options": {
-                "cutout": {"method": "ai", "model": "quality"},
                 "layout": {
                     "width": 800,
                     "height": 960,
@@ -76,7 +75,6 @@ EXAMPLES = {
         "/v1/images/portrait",
         {
             "options": {
-                "cutout": {"method": "ai", "model": "quality"},
                 "layout": {
                     "width": 800,
                     "height": 960,

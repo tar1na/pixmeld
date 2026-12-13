@@ -137,15 +137,15 @@ A tolerance of 110 helps remove the grain of the paper. If pale details disappea
 
 ### How long did it take?
 
-The ten requests took **5.86 seconds** on a Mac with an Intel Core i9-9880H and 32 GiB of RAM. The server processed them one at a time. The time for the first portrait includes loading the model.
+The ten requests took **3.66 seconds** on a Mac with an Intel Core i9-9880H and 32 GiB of RAM. The server processed them one at a time. The time for the first portrait includes loading the model.
 
 | Output | Requests | Time per request |
 |---|---:|---:|
-| First speaker portrait | 1 | 3.12 s |
-| Second speaker portrait | 1 | 1.85 s |
-| Sponsor logos on two backgrounds | 8 | 0.09–0.15 s |
+| First speaker portrait | 1 | 1.39 s |
+| Second speaker portrait | 1 | 1.20 s |
+| Sponsor logos on two backgrounds | 8 | 0.09–0.18 s |
 
-This [earlier run](docs/images/demo/run.json) used a source checkout on macOS 15 with Python 3.11.15. The time covers the API calls only. Peak memory across the server processes was about 1.6 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
+This [run](docs/images/demo/run.json) used a source checkout of the next release on macOS 15 with Python 3.13.13, so the speakers use the portrait model. The time covers the API calls only. Peak memory across the server processes was about 0.9 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
 
 ## Using PixMeld in an application
 
