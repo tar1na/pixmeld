@@ -10,7 +10,9 @@ Then, just as the speaker page is ready, someone asks, “Can you use this one i
 
 With PixMeld, I save the image size, headroom and shadow settings in a JSON recipe. When a replacement photo arrives, I send it to the API with that recipe and the event backdrop. I get back a portrait that fits the rest of the lineup.
 
-PixMeld runs on your own machine as a Docker container or Python package. Background removal runs on the CPU and works offline after a one-time model download.
+PixMeld runs on your own machine as a Docker container or Python package. AI coding agents such as Claude Code, Codex and Grok Build can also run it locally [as an MCP tool](#from-an-ai-agent-mcp), without a server. Background removal runs on the CPU and works offline after a one-time model download.
+
+In a [comparison with similar self-hosted tools](#compared-with-similar-tools), PixMeld was the most accurate and the fastest on logos. Its edge error and its color halo on a new background were both 39% lower than those of the next best tool, and it took less than half the time (47 ms against 103 ms per logo). On portraits, it matched the most accurate model tested, rembg's birefnet-portrait, on IoU (.995) in an eighth of the time. Its boundary F1 was 18% higher than that of rembg's default model. Of the models whose licenses allow commercial use, PixMeld's was the most accurate.
 
 [Quick start](#quick-start) · [Try the speaker example](#try-the-speaker-example) · [API reference](docs/api.md) · [More examples](#more-examples)
 
@@ -27,90 +29,6 @@ PixMeld returns an 800 × 1000 WebP for each speaker. The [demo script](scripts/
 The microphone and badge are still there. PixMeld uses a local model to separate the speaker from the background, then adjusts the contrast and adds the event backdrop. It keeps the person’s face from the original photo.
 
 Both photos show the speaker from the waist up. PixMeld frames the whole cutout, so a close-up and a full-length shot will give you very different face sizes. In an earlier test with a café photo, the cutout included part of the guest standing behind the speaker.
-
-## Quick start
-
-### Docker
-
-For a Linux server (x86-64 or arm64), use Docker Engine and Docker Compose 2.23.1 or later. The release includes a prebuilt image. On a Mac or a Windows PC you don't need Docker: [install with uv](#without-docker-mac-windows-and-linux) instead.
-
-```sh
-mkdir pixmeld && cd pixmeld
-curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.yaml
-docker compose up -d --wait
-docker compose exec pixmeld pixmeld model fetch
-```
-
-The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and ormbg for portraits (about 180 MB together). You can skip it for tasks like resizing or converting files.
-
-To cut out a product, put a photo called `photo.jpg` in the current directory and run this command.
-
-```sh
-curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
-  -F file=@photo.jpg -o result.png
-```
-
-Open `result.png` to see the cutout on a transparent background. You can also try the endpoints in the interactive API docs at `http://localhost:8000/docs`.
-
-### Without Docker (Mac, Windows and Linux)
-
-[uv](https://docs.astral.sh/uv/) installs PixMeld together with the Python it needs, so nothing else has to be installed first.
-
-On a Mac or Linux, in Terminal:
-
-```sh
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
-```
-
-On Windows, in PowerShell:
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-uv tool install --python 3.13 "pixmeld[ai,mcp]"
-```
-
-Open a new terminal so the `pixmeld` command is found. To use PixMeld from Claude, Codex or Grok Build, [connect your agent](#from-an-ai-agent-mcp); it needs no server. To run the HTTP server, fetch the default models once and start it:
-
-```sh
-pixmeld model fetch
-pixmeld serve
-```
-
-The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location. `pipx install "pixmeld[ai,mcp]"` works too, with Python 3.12 to 3.14 (3.12 or 3.13 for AI cutouts on an Intel Mac). CI checks these steps on Windows and on macOS with Apple silicon.
-
-### Try the speaker example
-
-The speaker recipe uses the portrait model that the quick start already fetched. With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
-
-```sh
-base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.2
-mkdir -p speakers cards
-curl -fsSL "$base/examples/speaker-card.json" -o speaker-card.json
-curl -fsSL "$base/docs/images/demo/backdrop.jpg" -o backdrop.jpg
-for name in speaker-stage speaker-studio; do
-  curl -fsSL "$base/docs/images/demo/$name.jpg" -o "speakers/$name.jpg"
-done
-
-for photo in speakers/*.jpg; do
-  curl --fail-with-body -sS http://localhost:8000/v1/render \
-    -F file=@"$photo" -F background=@backdrop.jpg \
-    -F 'recipe=<speaker-card.json' -o "cards/$(basename "$photo" .jpg).webp"
-done
-```
-
-Open `cards/` to see the portraits. To try your own lineup, put your JPGs in `speakers/`, replace `backdrop.jpg` and run the second loop again.
-
-<details>
-<summary>How the speaker recipe works</summary>
-
-The recipe cuts out the speaker and leaves 8% of the image height above their head. It adjusts local contrast to bring out detail in the shadows, then places the cutout over a blurred, darkened copy of the [event backdrop](docs/images/demo/backdrop.jpg).
-
-<img src="docs/images/demo/backdrop.jpg" alt="The event backdrop before the recipe darkens and blurs it" width="240">
-
-If you see a thin line of the old background around the hair, try adjusting `shrink` and `black` in the [recipe](examples/speaker-card.json). Check the result against both light and dark colors.
-
-</details>
 
 ## Four sponsor logos on light and dark backgrounds
 
@@ -144,7 +62,7 @@ A tolerance of 110 helps remove the grain of the paper. If pale details disappea
 
 ### How long did it take?
 
-The demo sends eleven requests: the two speaker cards, the mug from the [product example](#using-pixmeld-in-an-application) and the eight sponsor tiles. I ran it twice on a Mac with an Intel Core i9-9880H and 32 GiB of RAM, once with the default portrait model and once with the faster one. The server processed the requests one at a time, and the first request for each model includes loading it.
+The demo sends eleven requests: the two speaker cards, the mug from the [product example](#more-examples) and the eight sponsor tiles. I ran it twice on a Mac with an Intel Core i9-9880H and 32 GiB of RAM, once with the default portrait model and once with the faster one. The server processed the requests one at a time, and the first request for each model includes loading it.
 
 | Output | Requests | Default portrait model (ormbg) | `portrait-fast` (MODNet) |
 |---|---:|---:|---:|
@@ -155,47 +73,6 @@ The demo sends eleven requests: the two speaker cards, the mug from the [product
 | All eleven requests | 11 | **16.56 s** | **9.23 s** |
 
 Both runs used a source checkout of 0.3.0 on macOS 15 with Python 3.13.13, and both include edge refinement. The product cutout uses the `fast` U²-Net model in both runs, so only the portraits change. The times cover the API calls only. Peak memory across the server processes was about 1.7 GiB with the default portrait model and 1.2 GiB with `portrait-fast`; shared memory can count more than once in those figures. Full results: [default](docs/images/demo/run.json) and [portrait-fast](docs/images/demo/run-fast.json). To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and `portrait-fast`, and use [the demo script](scripts/batch_demo.py); add `--portrait-model portrait-fast --timings-only` for the faster run.
-
-## Using PixMeld in an application
-
-For a single edit, send a file to a [named endpoint](docs/image-endpoints.md). For several edits, send the file and a JSON recipe to `/v1/render`. PixMeld applies the steps in order and encodes the result once.
-
-For example, this request fits a photo inside a 640 × 640 box and saves it as WebP.
-
-```sh
-curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@photo.jpg \
-  -F 'recipe={"version":1,"operations":[{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":85}}' \
-  -o photo.webp
-```
-
-- **Background jobs.** Send longer tasks to `/v1/jobs` and collect the result later. Use the same `Idempotency-Key` and payload to retry a request while the job is still available. Results expire after 24 hours by default.
-- **Separate workers.** A thumbnail can finish while the model is still cutting out a portrait.
-- **File formats.** PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF. It writes PNG, JPEG, WebP and GIF. It can preview the first page of a PDF and preserve frame timing when exporting an animated GIF.
-- **Shared servers.** The default Compose file listens on localhost. For access from other machines, follow the [HTTPS and API key setup](deploy/README.md#shared-https-server).
-
-### From an AI agent (MCP)
-
-With PixMeld [installed with uv](#without-docker-mac-windows-and-linux), Claude, Codex and Grok Build can use it directly. `pixmeld mcp --local` runs over stdio and processes images on your machine, without a server. The first time a task needs a model, it downloads it to `~/.pixmeld/models` and checks its checksum.
-
-Claude Code:
-
-```sh
-claude mcp add pixmeld -- pixmeld mcp --local
-```
-
-Codex:
-
-```sh
-codex mcp add pixmeld -- pixmeld mcp --local
-```
-
-Grok Build:
-
-```sh
-grok mcp add pixmeld -- pixmeld mcp --local
-```
-
-For Claude Desktop and other apps configured with a JSON file, or to use a shared PixMeld server instead, see [Using PixMeld from AI agents](docs/mcp.md). Then ask the agent, for example, to cut out the product photos in a folder and save transparent PNGs in a new folder.
 
 ## More examples
 
@@ -349,6 +226,131 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 ```
 
 </details>
+
+## Quick start
+
+### Docker
+
+For a Linux server (x86-64 or arm64), use Docker Engine and Docker Compose 2.23.1 or later. The release includes a prebuilt image. On a Mac or a Windows PC you don't need Docker: [install with uv](#without-docker-mac-windows-and-linux) instead.
+
+```sh
+mkdir pixmeld && cd pixmeld
+curl -fsSLO https://github.com/tar1na/pixmeld/releases/latest/download/compose.yaml
+docker compose up -d --wait
+docker compose exec pixmeld pixmeld model fetch
+```
+
+The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and ormbg for portraits (about 180 MB together). You can skip it for tasks like resizing or converting files.
+
+To cut out a product, put a photo called `photo.jpg` in the current directory and run this command.
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
+  -F file=@photo.jpg -o result.png
+```
+
+Open `result.png` to see the cutout on a transparent background. You can also try the endpoints in the interactive API docs at `http://localhost:8000/docs`.
+
+### Without Docker (Mac, Windows and Linux)
+
+[uv](https://docs.astral.sh/uv/) installs PixMeld together with the Python it needs, so nothing else has to be installed first.
+
+On a Mac or Linux, in Terminal:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+uv tool install --python 3.13 "pixmeld[ai,mcp]"
+```
+
+Open a new terminal so the `pixmeld` command is found. To use PixMeld from Claude, Codex or Grok Build, [connect your agent](#from-an-ai-agent-mcp); it needs no server. To run the HTTP server, fetch the default models once and start it:
+
+```sh
+pixmeld model fetch
+pixmeld serve
+```
+
+The server stores jobs, results and models in `.pixmeld` in the current directory. Set `PIXMELD_DATA` to change that location. `pipx install "pixmeld[ai,mcp]"` works too, with Python 3.12 to 3.14 (3.12 or 3.13 for AI cutouts on an Intel Mac). CI checks these steps on Windows and on macOS with Apple silicon.
+
+### From an AI agent (MCP)
+
+With PixMeld [installed with uv](#without-docker-mac-windows-and-linux), Claude, Codex and Grok Build can use it directly. `pixmeld mcp --local` runs over stdio and processes images on your machine, without a server. The first time a task needs a model, it downloads it to `~/.pixmeld/models` and checks its checksum.
+
+Claude Code:
+
+```sh
+claude mcp add pixmeld -- pixmeld mcp --local
+```
+
+Codex:
+
+```sh
+codex mcp add pixmeld -- pixmeld mcp --local
+```
+
+Grok Build:
+
+```sh
+grok mcp add pixmeld -- pixmeld mcp --local
+```
+
+For Claude Desktop and other apps configured with a JSON file, or to use a shared PixMeld server instead, see [Using PixMeld from AI agents](docs/mcp.md). Then ask the agent, for example, to cut out the product photos in a folder and save transparent PNGs in a new folder.
+
+### Try the speaker example
+
+The speaker recipe uses the portrait model that the quick start already fetched. With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
+
+```sh
+base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.2
+mkdir -p speakers cards
+curl -fsSL "$base/examples/speaker-card.json" -o speaker-card.json
+curl -fsSL "$base/docs/images/demo/backdrop.jpg" -o backdrop.jpg
+for name in speaker-stage speaker-studio; do
+  curl -fsSL "$base/docs/images/demo/$name.jpg" -o "speakers/$name.jpg"
+done
+
+for photo in speakers/*.jpg; do
+  curl --fail-with-body -sS http://localhost:8000/v1/render \
+    -F file=@"$photo" -F background=@backdrop.jpg \
+    -F 'recipe=<speaker-card.json' -o "cards/$(basename "$photo" .jpg).webp"
+done
+```
+
+Open `cards/` to see the portraits. To try your own lineup, put your JPGs in `speakers/`, replace `backdrop.jpg` and run the second loop again.
+
+<details>
+<summary>How the speaker recipe works</summary>
+
+The recipe cuts out the speaker and leaves 8% of the image height above their head. It adjusts local contrast to bring out detail in the shadows, then places the cutout over a blurred, darkened copy of the [event backdrop](docs/images/demo/backdrop.jpg).
+
+<img src="docs/images/demo/backdrop.jpg" alt="The event backdrop before the recipe darkens and blurs it" width="240">
+
+If you see a thin line of the old background around the hair, try adjusting `shrink` and `black` in the [recipe](examples/speaker-card.json). Check the result against both light and dark colors.
+
+</details>
+
+## Using PixMeld in an application
+
+For a single edit, send a file to a [named endpoint](docs/image-endpoints.md). For several edits, send the file and a JSON recipe to `/v1/render`. PixMeld applies the steps in order and encodes the result once.
+
+For example, this request fits a photo inside a 640 × 640 box and saves it as WebP.
+
+```sh
+curl --fail-with-body -sS http://localhost:8000/v1/render -F file=@photo.jpg \
+  -F 'recipe={"version":1,"operations":[{"op":"resize","width":640,"height":640}],"output":{"format":"webp","quality":85}}' \
+  -o photo.webp
+```
+
+- **Background jobs.** Send longer tasks to `/v1/jobs` and collect the result later. Use the same `Idempotency-Key` and payload to retry a request while the job is still available. Results expire after 24 hours by default.
+- **Separate workers.** A thumbnail can finish while the model is still cutting out a portrait.
+- **File formats.** PixMeld reads JPEG, PNG, GIF, WebP, BMP, TIFF and PDF. It writes PNG, JPEG, WebP and GIF. It can preview the first page of a PDF and preserve frame timing when exporting an animated GIF.
+- **Shared servers.** The default Compose file listens on localhost. For access from other machines, follow the [HTTPS and API key setup](deploy/README.md#shared-https-server).
 
 ## Benchmarks
 
