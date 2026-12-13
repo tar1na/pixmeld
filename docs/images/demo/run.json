@@ -3,22 +3,22 @@
     {
       "image": "speaker-stage",
       "recipe": "speaker-card",
-      "seconds": 1.393
+      "seconds": 6.501
     },
     {
       "image": "speaker-studio",
       "recipe": "speaker-card",
-      "seconds": 1.198
+      "seconds": 5.131
     },
     {
       "image": "logo-email",
       "recipe": "sponsor-light",
-      "seconds": 0.12
+      "seconds": 0.163
     },
     {
       "image": "logo-email",
       "recipe": "sponsor-dark",
-      "seconds": 0.119
+      "seconds": 0.121
     },
     {
       "image": "logo-flyer",
@@ -28,31 +28,31 @@
     {
       "image": "logo-flyer",
       "recipe": "sponsor-dark",
-      "seconds": 0.144
-    },
-    {
-      "image": "logo-screenshot",
-      "recipe": "sponsor-light",
-      "seconds": 0.092
-    },
-    {
-      "image": "logo-screenshot",
-      "recipe": "sponsor-dark",
-      "seconds": 0.119
-    },
-    {
-      "image": "logo-stamp",
-      "recipe": "sponsor-light",
       "seconds": 0.179
     },
     {
+      "image": "logo-screenshot",
+      "recipe": "sponsor-light",
+      "seconds": 0.094
+    },
+    {
+      "image": "logo-screenshot",
+      "recipe": "sponsor-dark",
+      "seconds": 0.121
+    },
+    {
+      "image": "logo-stamp",
+      "recipe": "sponsor-light",
+      "seconds": 0.147
+    },
+    {
       "image": "logo-stamp",
       "recipe": "sponsor-dark",
-      "seconds": 0.148
+      "seconds": 0.147
     }
   ],
-  "total_seconds": 3.66,
-  "peak_process_tree_rss_mib": 897,
+  "total_seconds": 12.75,
+  "peak_process_tree_rss_mib": 1727,
   "cpu": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
   "cpu_count": 16,
   "memory_gib": 32,
