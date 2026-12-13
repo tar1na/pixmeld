@@ -4,7 +4,7 @@ import sys
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from pixmeld import cli, config, masks
 from pixmeld.preflight import DeploymentError, check
@@ -132,3 +132,65 @@ def test_preflight_knows_the_portrait_model(tmp_path, monkeypatch):
         DeploymentError, match="fast, portrait, portrait-fast or quality"
     ):
         check()
+
+
+def soft_disk(size, radius, center):
+    """A disk's exact anti-aliased coverage, as alpha in 0..1."""
+    y, x = np.mgrid[0 : size[1], 0 : size[0]]
+    d = np.hypot(x - center[0], y - center[1])
+    return np.clip(radius + 0.5 - d, 0, 1)
+
+
+def test_refine_edges_moves_a_blurry_mask_toward_the_true_edge():
+    truth = soft_disk((240, 200), 70, (120, 100))
+    fg, bg = np.array([200, 60, 40.0]), np.array([30, 120, 200.0])
+    photo = Image.fromarray(
+        (fg * truth[..., None] + bg * (1 - truth[..., None])).astype("uint8")
+    )
+    rough = soft_disk((240, 200), 72, (121, 100))  # a model's slightly wrong outline
+    blurry = Image.fromarray((rough * 255).astype("uint8")).filter(
+        ImageFilter.GaussianBlur(3)
+    )
+    refined = masks.refine_edges(photo, blurry)
+    error = lambda m: np.abs(np.asarray(m, dtype="float64") / 255 - truth).mean()  # noqa: E731
+    assert refined.size == blurry.size
+    assert error(refined) < error(blurry) / 2
+
+
+def test_refine_edges_leaves_masks_without_an_edge_alone():
+    photo = Image.new("RGB", (60, 40), "gray")
+    for fill in (0, 255):
+        flat = Image.new("L", (60, 40), fill)
+        assert masks.refine_edges(photo, flat) is flat
+
+
+def test_refine_edges_on_a_large_photo_changes_only_the_edge(monkeypatch):
+    monkeypatch.setattr(masks, "REFINE_PIXELS", 40_000)
+    truth = soft_disk((400, 300), 100, (200, 150))
+    photo = Image.fromarray((np.stack([truth * 220] * 3, -1) + 20).astype("uint8"))
+    mask = Image.fromarray(
+        (soft_disk((400, 300), 104, (200, 150)) * 255).astype("uint8")
+    )
+    refined = masks.refine_edges(photo, mask)
+    assert refined.size == mask.size
+    a, b = np.asarray(refined, dtype=int), np.asarray(mask, dtype=int)
+    assert a[150, 200] == b[150, 200] == 255 and a[5, 5] == b[5, 5] == 0
+    assert (a != b).any()
+
+
+def test_ai_cutouts_refine_edges_unless_turned_off(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        masks, "predict_mask", lambda img, profile: Image.new("L", img.size, 255)
+    )
+    monkeypatch.setattr(
+        masks, "refine_edges", lambda img, mask: calls.append(img.size) or mask
+    )
+    img = Image.new("RGBA", (20, 10), "white")
+    for spec in ({"method": "ai"}, {"method": "ai", "refine_edges": False}):
+        step = Recipe.model_validate(
+            {"operations": [{"op": "cutout", **spec}]}
+        ).operations[0]
+        masks.matte(img.copy(), step)
+    # Only the default cutout was refined.
+    assert calls == [(20, 10)]

@@ -262,6 +262,7 @@ Fields marked required must be sent; every other field may be left out to use it
 | `model` | `"fast"` \| `"portrait"` \| `"portrait-fast"` \| `"quality"` | `"fast"` |  |
 | `enhance_contrast` | boolean | `false` |  |
 | `enhance_edges` | boolean | `false` |  |
+| `refine_edges` | boolean | `true` |  |
 | `close_radius` | integer | `1` | ≥ 0, ≤ 5 |
 | `shrink` | integer | `0` | ≥ 0, ≤ 5 |
 | `black` | number | `0` | ≥ 0, ≤ 1 |
@@ -326,6 +327,7 @@ Fields marked required must be sent; every other field may be left out to use it
 | `model` | `"fast"` \| `"portrait"` \| `"portrait-fast"` \| `"quality"` | `"fast"` |  |
 | `enhance_contrast` | boolean | `false` |  |
 | `enhance_edges` | boolean | `false` |  |
+| `refine_edges` | boolean | `true` |  |
 | `close_radius` | integer | `0` | ≥ 0, ≤ 5 |
 | `shrink` | integer | `0` | ≥ 0, ≤ 5 |
 | `black` | number | `0` | ≥ 0, ≤ 1 |

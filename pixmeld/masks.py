@@ -99,6 +99,99 @@ def predict_mask(img, profile="fast"):
     )
 
 
+# Edge refinement works on at most this many pixels; larger photos are refined at a
+# reduced size and the result is enlarged inside the edge band only.
+REFINE_PIXELS = 1_500_000
+# Half-width of the band around the model's edge, as a share of the long side.
+REFINE_BAND = 0.005
+
+
+def _closed_form(rgb, unknown, known):
+    """Closed-form matting (Levin, Lischinski and Weiss, 2008) for the unknown pixels.
+
+    Follows pymatting's estimate_alpha_cf (MIT, see licenses/pymatting-MIT.txt) with
+    3 x 3 windows and epsilon 1e-7, but builds the matting Laplacian only for windows
+    that touch an unknown pixel and solves for those pixels with the others fixed.
+    """
+    from scipy import ndimage, sparse
+    from scipy.sparse.linalg import spsolve
+
+    h, w, _ = rgb.shape
+    centers = ndimage.binary_dilation(unknown, np.ones((3, 3), bool))
+    centers[[0, -1], :] = False
+    centers[:, [0, -1]] = False
+    cy, cx = np.nonzero(centers)
+    offsets = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    index = np.stack([(cy + dy) * w + (cx + dx) for dy, dx in offsets], axis=1)
+    window = rgb.reshape(-1, 3)[index]
+    diff = window - window.mean(axis=1, keepdims=True)
+    cov = diff.transpose(0, 2, 1) @ diff / 9 + np.eye(3) * (1e-7 / 9)
+    weights = (1 + (diff @ np.linalg.inv(cov)) @ diff.transpose(0, 2, 1)) / 9
+    # Number only the pixels these windows touch.
+    pixels, local = np.unique(index, return_inverse=True)
+    local = local.reshape(index.shape)
+    n = len(pixels)
+    rows = np.repeat(local, 9, axis=1).ravel()
+    cols = np.tile(local, (1, 9)).ravel()
+    W = sparse.coo_matrix((weights.ravel(), (rows, cols)), shape=(n, n)).tocsr()
+    L = (sparse.diags(np.asarray(W.sum(axis=1)).ravel()) - W).tocsr()
+    is_unknown = unknown.ravel()[pixels]
+    u, k = np.flatnonzero(is_unknown), np.flatnonzero(~is_unknown)
+    b = -L[u][:, k] @ known.ravel()[pixels[k]]
+    alpha = np.clip(spsolve(L[u][:, u].tocsc(), b), 0, 1)
+    # Unknown pixels come in the same order as np.flatnonzero(unknown).
+    return alpha
+
+
+def refine_edges(img, mask):
+    """Re-estimate alpha in a narrow band around the mask's edge from the photo."""
+    from scipy import ndimage
+
+    w, h = img.size
+    scale = min(1.0, (REFINE_PIXELS / (w * h)) ** 0.5)
+    small = (max(1, round(w * scale)), max(1, round(h * scale)))
+    photo = img.convert("RGB")
+    work = mask
+    if scale < 1:
+        photo = photo.resize(small, Image.Resampling.BILINEAR)
+        work = mask.resize(small, Image.Resampling.BILINEAR)
+    m = np.asarray(work, dtype="float64") / 255
+    r = max(2, round(REFINE_BAND * max(small)))
+    square = np.ones((2 * r + 1, 2 * r + 1), bool)
+    fg = ndimage.binary_erosion(m >= 0.5, square)
+    bg = ndimage.binary_erosion(m < 0.5, square)
+    unknown = ~(fg | bg)
+    if not unknown.any() or not fg.any() or not bg.any():
+        return mask
+    ys, xs = np.nonzero(unknown)
+    y0, y1 = max(ys.min() - 2, 0), min(ys.max() + 3, m.shape[0])
+    x0, x1 = max(xs.min() - 2, 0), min(xs.max() + 3, m.shape[1])
+    # The crop keeps two known pixels around the band, except at the photo's own
+    # edge, where only windows inside the photo count, as in pymatting.
+    crop = np.asarray(photo, dtype="float64")[y0:y1, x0:x1] / 255
+    band = unknown[y0:y1, x0:x1]
+    solved = fg[y0:y1, x0:x1].astype("float64")
+    solved[band] = _closed_form(crop, band, solved)
+    refined = fg.astype("float64")
+    refined[y0:y1, x0:x1] = solved
+    result = Image.fromarray((refined * 255).round().astype("uint8"))
+    if scale == 1:
+        return result
+    # Enlarge the refined band and keep the original mask everywhere else.
+    big = np.asarray(result.resize(img.size, Image.Resampling.BILINEAR))
+    near = (
+        np.asarray(
+            Image.fromarray(unknown.astype("uint8") * 255).resize(
+                img.size, Image.Resampling.BILINEAR
+            )
+        )
+        > 0
+    )
+    out = np.asarray(mask).copy()
+    out[near] = big[near]
+    return Image.fromarray(out)
+
+
 def close_mask(alpha, radius):
     """Grayscale closing with a disk: radius one matches the original cross."""
     from scipy import ndimage
@@ -232,6 +325,8 @@ def matte(img, s):
         if s.enhance_edges:
             inference = inference.filter(ImageFilter.UnsharpMask(2, 120, 2))
         mask = ImageChops.multiply(alpha, predict_mask(inference, s.model))
+        if s.refine_edges:
+            mask = refine_edges(img, mask)
     elif method == "chroma":
         if key is None:
             key = np.median(

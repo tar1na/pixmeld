@@ -3662,6 +3662,11 @@
             "title": "Enhance Edges",
             "type": "boolean"
           },
+          "refine_edges": {
+            "default": true,
+            "title": "Refine Edges",
+            "type": "boolean"
+          },
           "close_radius": {
             "default": 1,
             "maximum": 5,
@@ -4036,6 +4041,11 @@
           "enhance_edges": {
             "default": false,
             "title": "Enhance Edges",
+            "type": "boolean"
+          },
+          "refine_edges": {
+            "default": true,
+            "title": "Refine Edges",
             "type": "boolean"
           },
           "close_radius": {

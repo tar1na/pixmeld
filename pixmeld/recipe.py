@@ -85,6 +85,8 @@ class Cutout(Spec):
     model: Literal["fast", "portrait", "portrait-fast", "quality"] = "fast"
     enhance_contrast: bool = False
     enhance_edges: bool = False
+    # AI cutouts: re-estimate alpha along the edge from the photo (closed-form matting).
+    refine_edges: bool = True
     close_radius: Annotated[int, Field(ge=0, le=5)] = 0
     shrink: Annotated[int, Field(ge=0, le=5)] = 0
     black: Unit = 0
