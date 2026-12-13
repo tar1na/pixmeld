@@ -1,6 +1,6 @@
 [project]
 name = "pixmeld"
-version = "0.3.0"
+version = "0.3.1"
 description = "Self-hosted image processing API with AI background removal, portraits, logo cleanup and JSON recipes"
 dynamic = ["readme"]
 requires-python = ">=3.12,<3.15"

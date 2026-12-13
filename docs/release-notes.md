@@ -1,10 +1,8 @@
-# PixMeld 0.3.0
+# PixMeld 0.3.1
 
-This release improves cutouts. Portraits default to a new model, ormbg, every AI cutout refines its edges from the photo, logo edges lose the fringe of their old background, and products can opt in to a precise mode with SAM 2.1. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The HTTP API and on-disk data are compatible with 0.2.4; recipes that name a model keep it.
+This release lets AI agents use PixMeld without a server and adds Windows. `pixmeld mcp --local` runs the image engine inside the MCP process for Claude, Codex, Grok Build and other MCP clients, and PixMeld now installs and runs on Windows as well as macOS and Linux with `uv tool install "pixmeld[ai,mcp]"`, no Docker needed. The HTTP API, recipes and on-disk data are unchanged from 0.3.0.
 
-Portraits take longer and need more memory than in 0.2.4: about 4.5 s per 1200 × 800 photo on one CPU thread and about 1.2 GB in the model worker while ormbg runs. Use `"model":"portrait-fast"` for about 1.8 s and less memory. After upgrading, run `pixmeld model fetch` to add the portrait model.
-
-## Unreleased
+## Changes in 0.3.1
 
 - `pixmeld mcp --local` lets Claude, Codex, Grok Build and other MCP clients use PixMeld without a server: it runs the image engine in the MCP process, downloads each model the first time a task needs it to `~/.pixmeld/models` (or under `PIXMELD_DATA`) and checks it against its pinned SHA-256. Calls run one at a time, and download progress goes to stderr so the MCP conversation stays clean.
 - PixMeld installs and runs on Windows without Docker: `uv tool install "pixmeld[ai,mcp]"`, then `pixmeld model fetch` and `pixmeld serve` or `pixmeld mcp --local`. Model downloads no longer rename a file that is still open, which Windows refused, and model files are verified by size and modification time on Windows, where a path and an open file report other fields differently. A new CI job checks these steps on Windows and macOS.
