@@ -1,0 +1,43 @@
+name: Publish the operation explorer
+# Publishes docs/explorer to GitHub Pages from the tag of each published
+# release, so the page always matches the version people install. A maintainer
+# can publish another ref by hand, for example main for a fix to the page.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Release tag or branch to publish, for example v0.4.0
+        required: true
+permissions:
+  contents: read
+concurrency: pages
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.ref }}
+          persist-credentials: false
+      - name: Check the page is complete
+        run: |
+          test -f docs/explorer/index.html
+          test -f docs/explorer/catalog.js
+          test -z "$(find docs/explorer -type l -print -quit)"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: docs/explorer
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

@@ -69,6 +69,9 @@ replacement = 'src="https://raw.githubusercontent.com/tar1na/pixmeld/main/\1"'
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '\]\((?!https?://|#)([^)]+)\)'
 replacement = '](https://github.com/tar1na/pixmeld/blob/main/\1)'
+# The operation explorer is published to GitHub Pages and is not needed to build.
+[tool.hatch.build.targets.sdist]
+exclude = ["docs/explorer"]
 [tool.uv]
 # Intel macOS has no wheels for newer onnxruntime; everywhere else uses the current release
 constraint-dependencies = [

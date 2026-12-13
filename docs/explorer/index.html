@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixMeld · Operation explorer</title>
+<meta name="description" content="Every PixMeld task and recipe operation with a real before and after, the request in curl, Python and MCP, and each option.">
+<meta property="og:title" content="PixMeld · Operation explorer">
+<meta property="og:description" content="Every PixMeld task and recipe operation with a real before and after, the request in curl, Python and MCP, and each option.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#entry">Skip to the operation</a>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/pixmeld-lockup.svg" width="138" height="45" alt="PixMeld"></a>
+  <span class="release" id="release"></span>
+  <nav aria-label="Documentation">
+    <a href="https://pixmeld.net/">Website ↗</a>
+    <a href="https://github.com/tar1na/pixmeld#quick-start">Quick start ↗</a>
+    <a href="https://github.com/tar1na/pixmeld/blob/main/docs/api.md">HTTP API ↗</a>
+    <a href="https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md">MCP ↗</a>
+    <a href="https://github.com/tar1na/pixmeld">GitHub ↗</a>
+  </nav>
+</header>
+<div class="layout">
+  <aside aria-label="Operations">
+    <label class="search"><span class="visually-hidden">Search operations</span><input id="search" type="search" placeholder="Search operations" autocomplete="off"></label>
+    <label class="visually-hidden" for="category">Category</label>
+    <select id="category"><option value="">All categories</option></select>
+    <nav id="index" aria-label="Operation list"></nav>
+    <noscript><p>Enable JavaScript to browse the operations.</p></noscript>
+  </aside>
+  <main id="entry" tabindex="-1">
+    <p class="crumb" id="crumb"></p>
+    <h1 id="title"></h1>
+    <p class="summary" id="summary"></p>
+    <figure class="meld" id="figure">
+      <div class="side"><div class="frame"><img id="before" alt=""></div><figcaption id="before-label"></figcaption></div>
+      <div class="seam" aria-hidden="true"></div>
+      <div class="side"><div class="frame"><img id="after" alt=""></div><figcaption id="after-label"></figcaption></div>
+    </figure>
+    <section aria-labelledby="request-title">
+      <div class="section-head">
+        <h2 id="request-title">Request</h2>
+        <p class="path" id="path"></p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Request samples">
+        <button role="tab" data-sample="curl">curl</button>
+        <button role="tab" data-sample="python">Python</button>
+        <button role="tab" data-sample="mcp">MCP</button>
+        <button role="tab" data-sample="recipe">Recipe JSON</button>
+        <button class="copy" id="copy" type="button">Copy</button>
+      </div>
+      <pre id="sample" tabindex="0" role="tabpanel" aria-label="Request sample"></pre>
+      <p class="hint" id="hint"></p>
+    </section>
+    <section id="options-section" aria-labelledby="options-title">
+      <h2 id="options-title">Options</h2>
+      <div class="table-wrap"><table id="options"><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>What it does</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="notes-section" aria-labelledby="notes-title">
+      <h2 id="notes-title">Good to know</h2>
+      <ul id="notes"></ul>
+    </section>
+    <details class="output">
+      <summary>Output settings, for every operation</summary>
+      <div class="table-wrap"><table id="output"><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>What it does</th></tr></thead><tbody></tbody></table></div>
+    </details>
+    <footer>
+      Examples run through PixMeld <span id="version"></span> on the images shown, scaled down for this page. AGPL-3.0-only · <a href="assets/OFL-jersey-hanken-departure.txt">Font licenses</a>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

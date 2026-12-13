@@ -55,6 +55,24 @@ def test_api_reference_is_current():
         )
 
 
+def test_operation_explorer_is_current():
+    if not (ROOT / "docs/explorer").exists():
+        pytest.skip("the source distribution leaves out the explorer")
+    spec = importlib.util.spec_from_file_location(
+        "explorer", ROOT / "scripts/explorer.py"
+    )
+    explorer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(explorer)
+    assert (ROOT / "docs/explorer/catalog.js").read_text() == explorer.generated(), (
+        "run python scripts/explorer.py to update docs/explorer/catalog.js"
+    )
+    for entry in explorer.ENTRIES:
+        for side in ("before", "after"):
+            assert (ROOT / f"docs/explorer/img/{entry['id']}-{side}.webp").exists(), (
+                "run python scripts/explorer.py --images"
+            )
+
+
 @pytest.mark.parametrize(
     "doc", ["README.md", "docs/usage.md", "docs/image-endpoints.md", "docs/api.md"]
 )

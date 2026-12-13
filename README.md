@@ -16,7 +16,7 @@ PixMeld runs on your own machine as a Docker container or Python package. AI cod
 
 In a [comparison with similar self-hosted tools](#compared-with-similar-tools), PixMeld was the most accurate and the fastest on logos. Its edge error and its color halo on a new background were both 39% lower than those of the next best tool, and it took less than half the time (47 ms against 103 ms per logo). On portraits, it matched the most accurate model tested, rembg's birefnet-portrait, on IoU (.995) in an eighth of the time. Its boundary F1 was 18% higher than that of rembg's default model. Of the models whose licenses allow commercial use, PixMeld's was the most accurate.
 
-[Quick start](#quick-start) · [Try the speaker example](#try-the-speaker-example) · [API reference](docs/api.md) · [More examples](#more-examples)
+[Quick start](#quick-start) · [Try the speaker example](#try-the-speaker-example) · [API reference](docs/api.md) · [Every operation](https://tar1na.github.io/pixmeld/) · [More examples](#more-examples)
 
 ## Two speaker photos, one recipe
 
@@ -78,7 +78,7 @@ Both runs used a source checkout of 0.3.0 on macOS 15 with Python 3.13.13, and b
 
 ## More examples
 
-The [example script](scripts/readme_examples.py) reproduces these results. The checkerboard shows transparent areas. Expand an example for the request that produced it.
+The [example script](scripts/readme_examples.py) reproduces these results, and the [operation explorer](https://tar1na.github.io/pixmeld/) shows every other step. The checkerboard shows transparent areas. Expand an example for the request that produced it.
 
 <details>
 <summary>Use a solid color or your own background for a staff photo</summary>
@@ -397,6 +397,7 @@ Edge error is the alpha error out of 255 along the outline. The halo column is t
 
 ## Documentation
 
+- [Operation explorer](https://tar1na.github.io/pixmeld/): every task and recipe step with a before and after, its request in curl, Python and MCP, and its options
 - [Tasks, recipes and jobs](docs/usage.md) · [Image endpoints](docs/image-endpoints.md) · [HTTP API](docs/api.md) · [OpenAPI schema](docs/openapi.json)
 - [Deploy PixMeld](deploy/README.md) · [Operations and scaling](docs/operations.md) · [Release notes and upgrades](docs/release-notes.md)
 - [AI agents and MCP](docs/mcp.md) · [TypeScript client example](scripts/sdk-smoke/client.ts) · [Migration guide](docs/parity.md)
