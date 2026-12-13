@@ -87,6 +87,8 @@ class Cutout(Spec):
     enhance_edges: bool = False
     # AI cutouts: re-estimate alpha along the edge from the photo (closed-form matting).
     refine_edges: bool = True
+    # AI cutouts: SAM 2.1 redraws the object inside the model's box (precise model).
+    precise: bool = False
     close_radius: Annotated[int, Field(ge=0, le=5)] = 0
     shrink: Annotated[int, Field(ge=0, le=5)] = 0
     black: Unit = 0
@@ -100,10 +102,13 @@ class Cutout(Spec):
         if self.black >= self.white:
             raise ValueError("black must be below white")
         if self.method not in ("ai", "adaptive") and (
-            self.model != "fast" or self.enhance_contrast or self.enhance_edges
+            self.model != "fast"
+            or self.enhance_contrast
+            or self.enhance_edges
+            or self.precise
         ):
             raise ValueError(
-                "model and inference preprocessing require ai or adaptive cutout"
+                "model, precise and inference preprocessing require ai or adaptive cutout"
             )
         return self
 

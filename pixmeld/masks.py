@@ -7,6 +7,7 @@ from .pixels import ModelUnavailable, budget
 
 _session = None
 _profile = None
+_sam = None
 
 
 def model(profile):
@@ -35,6 +36,77 @@ def model(profile):
         providers=["CPUExecutionProvider"],
     )
     return _session
+
+
+def _sam_sessions():
+    """SAM 2.1 tiny's image encoder and prompt decoder, cached beside the mask model."""
+    global _sam
+    state = inspect_model("precise")
+    if not state["verified"]:
+        _sam = None
+        raise ModelUnavailable(
+            f"precise model: {state['problem']}; run '{state['repair']}'"
+        )
+    if _sam is None:
+        try:
+            import onnxruntime as ort
+        except ImportError as e:
+            raise ModelUnavailable("install pixmeld[ai] to enable AI cutouts") from e
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = cfg.integer("NATIVE_THREADS", 1)
+        opts.inter_op_num_threads = 1
+        paths = [str(path) for path, *_ in cfg.model_files("precise")]
+        decoder = next(p for p in paths if p.endswith("_decoder.onnx"))
+        _sam = tuple(
+            ort.InferenceSession(
+                p, sess_options=opts, providers=["CPUExecutionProvider"]
+            )
+            for p in (paths[0], decoder)
+        )
+    return _sam
+
+
+def select_object(img, mask):
+    """SAM 2.1 tiny redraws the largest object in the mask, prompted with its box."""
+    from scipy import ndimage
+
+    found = np.asarray(mask) > 128
+    labels, count = ndimage.label(found)
+    if not count:
+        return mask
+    largest = 1 + int(np.argmax(ndimage.sum(found, labels, range(1, count + 1))))
+    ys, xs = np.nonzero(labels == largest)
+    w, h = img.size
+    pad = 0.02 * max(w, h)
+    box = (
+        max(xs.min() - pad, 0) * 1024 / w,
+        max(ys.min() - pad, 0) * 1024 / h,
+        min(xs.max() + pad, w - 1) * 1024 / w,
+        min(ys.max() + pad, h - 1) * 1024 / h,
+    )
+    encoder, decoder = _sam_sessions()
+    rgb = np.asarray(
+        img.convert("RGB").resize((1024, 1024), Image.Resampling.BILINEAR),
+        dtype="float32",
+    )
+    pixels = ((rgb / 255 - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).astype(
+        "float32"
+    )
+    embeddings = encoder.run(None, {"pixel_values": pixels.transpose(2, 0, 1)[None]})
+    scores, candidates, _ = decoder.run(
+        None,
+        {
+            "input_points": np.zeros((1, 1, 0, 2), "float32"),
+            "input_labels": np.zeros((1, 1, 0), "int64"),
+            "input_boxes": np.array([[box]], "float32"),
+            **{f"image_embeddings.{i}": e for i, e in enumerate(embeddings)},
+        },
+    )
+    logits = candidates[0, 0, int(np.argmax(scores[0, 0]))].astype("float32")
+    sized = np.asarray(
+        Image.fromarray(logits, "F").resize(img.size, Image.Resampling.BILINEAR)
+    )
+    return Image.fromarray(((sized > 0) * 255).astype("uint8"))
 
 
 # MODNet's input: the long side at this size, both sides multiples of 32.
@@ -338,6 +410,8 @@ def matte(img, s):
         if s.enhance_edges:
             inference = inference.filter(ImageFilter.UnsharpMask(2, 120, 2))
         mask = ImageChops.multiply(alpha, predict_mask(inference, s.model))
+        if s.precise:
+            mask = ImageChops.multiply(alpha, select_object(img, mask))
         if s.refine_edges:
             mask = refine_edges(img, mask)
     elif method == "chroma":

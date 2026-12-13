@@ -28,25 +28,30 @@ def _check(path, identity, digest, size):
     return None if actual == digest else "checksum mismatch"
 
 
-def inspect_model(profile):
-    path = cfg.model_path(profile)
-    _, digest, size = cfg.MODELS[profile]
-    present = True
+def _inspect_file(path, digest, size):
     try:
         with _lock:
             st = path.stat()
             identity = _identity(st)
             if not stat.S_ISREG(st.st_mode):
-                problem = "expected a regular file"
-            else:
-                problem = _check(path, identity, digest, size)
-                if _identity(path.stat()) != identity:
-                    problem = "file changed during verification"
+                return True, "expected a regular file"
+            problem = _check(path, identity, digest, size)
+            if _identity(path.stat()) != identity:
+                problem = "file changed during verification"
+            return True, problem
     except FileNotFoundError:
-        present = False
-        problem = "file missing"
+        return False, "file missing"
     except OSError:
-        problem = "file unreadable"
+        return True, "file unreadable"
+
+
+def inspect_model(profile):
+    present, problem = True, None
+    # A profile can have several files; the first problem is reported.
+    for path, _, digest, size in cfg.model_files(profile):
+        present, problem = _inspect_file(path, digest, size)
+        if problem:
+            break
     return {
         "present": present,
         "verified": problem is None,

@@ -3667,6 +3667,11 @@
             "title": "Refine Edges",
             "type": "boolean"
           },
+          "precise": {
+            "default": false,
+            "title": "Precise",
+            "type": "boolean"
+          },
           "close_radius": {
             "default": 1,
             "maximum": 5,
@@ -4046,6 +4051,11 @@
           "refine_edges": {
             "default": true,
             "title": "Refine Edges",
+            "type": "boolean"
+          },
+          "precise": {
+            "default": false,
+            "title": "Precise",
             "type": "boolean"
           },
           "close_radius": {

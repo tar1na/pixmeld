@@ -8,9 +8,11 @@ from . import config as cfg
 
 
 def fetch_model(profile="fast"):
-    _, digest, size = cfg.MODELS[profile]
-    url = cfg.MODEL_URLS[profile]
-    path = cfg.model_path(profile)
+    for path, url, digest, size in cfg.model_files(profile):
+        _download(url, path, digest, size)
+
+
+def _download(url, path, digest, size):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         name = f.name
@@ -44,7 +46,7 @@ def main():
         "profile",
         nargs="?",
         choices=cfg.MODELS,
-        help="fast, portrait, portrait-fast or quality (default: fast and portrait)",
+        help=", ".join(cfg.MODELS) + " (default: fast and portrait)",
     )
     check_cmd = commands.add_parser(
         "preflight", help="verify storage, credentials and required model files"

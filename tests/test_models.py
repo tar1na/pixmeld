@@ -129,7 +129,7 @@ def test_preflight_knows_the_portrait_model(tmp_path, monkeypatch):
         check()
     monkeypatch.setenv("PIXMELD_REQUIRED_MODELS", "huge")
     with pytest.raises(
-        DeploymentError, match="fast, portrait, portrait-fast or quality"
+        DeploymentError, match="one of fast, quality, portrait, portrait-fast, precise"
     ):
         check()
 
@@ -219,3 +219,95 @@ def test_refine_edges_bounds_the_band(monkeypatch):
     board = Image.fromarray((((x // 20) + (y // 20)) % 2 * 255).astype("uint8"))
     assert masks.refine_edges(board.convert("RGB"), board) is board
     assert max(solved) <= 10_000
+
+
+def test_a_model_with_several_files_is_fetched_and_checked_whole(tmp_path, monkeypatch):
+    monkeypatch.setenv("U2NET_HOME", str(tmp_path))
+    blobs = {"main": b"encoder graph", "extra": b"encoder weights"}
+    digest = {k: hashlib.sha256(v).hexdigest() for k, v in blobs.items()}
+    monkeypatch.setitem(config.MODELS, "precise", ("sam/encoder", digest["main"], 13))
+    monkeypatch.setitem(config.MODEL_URLS, "precise", "https://models.example/main")
+    monkeypatch.setitem(
+        config.EXTRA_MODEL_FILES,
+        "precise",
+        (
+            (
+                "sam/encoder.onnx_data",
+                "https://models.example/extra",
+                digest["extra"],
+                15,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        cli.urllib.request,
+        "urlopen",
+        lambda url, timeout: io.BytesIO(blobs[url.rsplit("/", 1)[1]]),
+    )
+    from pixmeld.model_files import inspect_model
+
+    assert inspect_model("precise")["problem"] == "file missing"
+    cli.fetch_model("precise")
+    assert (tmp_path / "sam/encoder.onnx").read_bytes() == blobs["main"]
+    assert (tmp_path / "sam/encoder.onnx_data").read_bytes() == blobs["extra"]
+    assert inspect_model("precise")["verified"]
+    (tmp_path / "sam/encoder.onnx_data").write_bytes(b"x" * 15)
+    state = inspect_model("precise")
+    assert state["problem"] == "checksum mismatch"
+    assert state["repair"] == "pixmeld model fetch precise"
+
+
+def test_select_object_prompts_sam_with_the_mask_box(monkeypatch):
+    seen = {}
+
+    class Encoder:
+        def run(self, names, feeds):
+            x = feeds["pixel_values"]
+            seen["pixels"] = x.shape
+            return [np.zeros((1, 32, 256, 256), "float32")] * 3
+
+    class Decoder:
+        def run(self, names, feeds):
+            seen["box"] = feeds["input_boxes"]
+            logits = np.full((1, 1, 3, 256, 256), -5.0, "float32")
+            logits[0, 0, 1, 64:192, 64:192] = 5.0  # the best-scoring candidate
+            return [np.array([[[0.2, 0.9, 0.5]]], "float32"), logits, None]
+
+    monkeypatch.setattr(masks, "_sam_sessions", lambda: (Encoder(), Decoder()))
+    img = Image.new("RGB", (400, 200), "white")
+    mask = Image.new("L", (400, 200), 0)
+    mask.paste(255, (100, 50, 300, 150))
+    picked = masks.select_object(img, mask)
+    assert seen["pixels"] == (1, 3, 1024, 1024)
+    # The box is the mask's bounds, padded by 2% of the long side, in 1024 x 1024.
+    x0, y0, x1, y1 = seen["box"][0, 0]
+    assert abs(x0 - 92 * 1024 / 400) < 1 and abs(y1 - 157 * 1024 / 200) < 1
+    # The best candidate, scaled to the photo and cut at zero.
+    assert picked.size == (400, 200)
+    assert picked.getpixel((200, 100)) == 255 and picked.getpixel((20, 20)) == 0
+    assert masks.select_object(img, Image.new("L", (400, 200), 0)).getbbox() is None
+
+
+def test_precise_is_an_ai_cutout_option(monkeypatch):
+    with pytest.raises(ValueError, match="precise"):
+        cutout(
+            {
+                "op": "remove-background.v1",
+                "cutout": {"method": "chroma", "precise": True},
+            }
+        )
+    assert cutout({"op": "remove-background.v1"}).precise is False
+    calls = []
+    monkeypatch.setattr(
+        masks, "predict_mask", lambda img, profile: Image.new("L", img.size, 255)
+    )
+    monkeypatch.setattr(
+        masks, "select_object", lambda img, mask: calls.append(1) or mask
+    )
+    img = Image.new("RGBA", (20, 10), "white")
+    for spec in ({"method": "ai"}, {"method": "ai", "precise": True}):
+        step = Recipe.model_validate(
+            {"operations": [{"op": "cutout", **spec}]}
+        ).operations[0]
+        masks.matte(img.copy(), step)
+    assert calls == [1]
