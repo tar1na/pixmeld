@@ -129,15 +129,17 @@ A tolerance of 110 helps remove the grain of the paper. If pale details disappea
 
 ### How long did it take?
 
-The ten requests took **12.75 seconds** on a Mac with an Intel Core i9-9880H and 32 GiB of RAM. The server processed them one at a time. The time for the first portrait includes loading the model.
+The demo sends eleven requests: the two speaker cards, the mug from the [product example](#using-pixmeld-in-an-application) and the eight sponsor tiles. I ran it twice on a Mac with an Intel Core i9-9880H and 32 GiB of RAM, once with the default portrait model and once with the faster one. The server processed the requests one at a time, and the first request for each model includes loading it.
 
-| Output | Requests | Time per request |
-|---|---:|---:|
-| First speaker portrait | 1 | 6.50 s |
-| Second speaker portrait | 1 | 5.13 s |
-| Sponsor logos on two backgrounds | 8 | 0.09–0.18 s |
+| Output | Requests | Default portrait model (ormbg) | `portrait-fast` (MODNet) |
+|---|---:|---:|---:|
+| First speaker portrait | 1 | 7.76 s | 3.70 s |
+| Second speaker portrait | 1 | 6.06 s | 2.79 s |
+| Product cutout | 1 | 1.56 s | 1.53 s |
+| Sponsor logos on two backgrounds | 8 | 0.10–0.19 s | 0.09–0.18 s |
+| All eleven requests | 11 | **16.56 s** | **9.23 s** |
 
-This [run](docs/images/demo/run.json) used a source checkout of 0.3.0 on macOS 15 with Python 3.13.13, so the speakers use the portrait model, ormbg, with edge refinement; with `"model":"portrait-fast"` in the recipe the cutout itself takes about 1.8 s instead of 4.5 s on this Mac. The time covers the API calls only. Peak memory across the server processes was about 1.7 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
+Both runs used a source checkout of 0.3.0 on macOS 15 with Python 3.13.13, and both include edge refinement. The product cutout uses the `fast` U²-Net model in both runs, so only the portraits change. The times cover the API calls only. Peak memory across the server processes was about 1.7 GiB with the default portrait model and 1.2 GiB with `portrait-fast`; shared memory can count more than once in those figures. Full results: [default](docs/images/demo/run.json) and [portrait-fast](docs/images/demo/run-fast.json). To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and `portrait-fast`, and use [the demo script](scripts/batch_demo.py); add `--portrait-model portrait-fast --timings-only` for the faster run.
 
 ## Using PixMeld in an application
 

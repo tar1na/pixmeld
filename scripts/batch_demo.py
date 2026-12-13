@@ -1,16 +1,21 @@
 """Run the README's speaker and sponsor demo against a real PixMeld server.
 
-    python scripts/batch_demo.py
+    python scripts/batch_demo.py [--portrait-model portrait-fast] [--timings-only]
 
 Starts `pixmeld serve` on a free port with a throwaway data directory, posts
 every docs/images/demo/speaker-*.jpg with examples/speaker-card.json and the
-event backdrop docs/images/demo/backdrop.jpg, and every
+event backdrop docs/images/demo/backdrop.jpg, the product photo
+docs/images/examples/product-before.jpg to remove-background, and every
 docs/images/demo/logo-*.jpg with examples/sponsor-light.json and
 examples/sponsor-dark.json, one request at a time. It samples the memory of the
 server's whole process tree every 100 ms, writes the before and after images
 the README shows to docs/images/demo, and prints the timings as JSON.
+
+--portrait-model runs the speaker cards with another portrait model, such as
+portrait-fast; --timings-only leaves the README images as they are.
 """
 
+import argparse
 import io
 import json
 import os
@@ -29,6 +34,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "docs/images/demo"
+EXAMPLES = ROOT / "docs/images/examples"
 # The fictional speakers in the demo photos, in file name order
 SPEAKERS = {
     "speaker-stage": ("Mei Tanaka", "CTO, Bluvane Robotics"),
@@ -53,8 +59,15 @@ def cpu_name():
     return platform.machine()
 
 
-def recipe(name):
-    return (ROOT / "examples" / f"{name}.json").read_text()
+def recipe(name, portrait_model=None):
+    text = (ROOT / "examples" / f"{name}.json").read_text()
+    if not portrait_model:
+        return text
+    data = json.loads(text)
+    for op in data["operations"]:
+        if op["op"] == "portrait.v1":
+            op.setdefault("cutout", {"method": "ai"})["model"] = portrait_model
+    return json.dumps(data)
 
 
 def free_port():
@@ -104,6 +117,12 @@ def speaker_gallery(cards, width=560, gap=36, page="#0b1020"):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--portrait-model", help="portrait model for the speaker cards")
+    parser.add_argument(
+        "--timings-only", action="store_true", help="do not write images"
+    )
+    args = parser.parse_args()
     port = free_port()
     with tempfile.TemporaryDirectory() as data:
         env = os.environ | {"PIXMELD_DATA": data}
@@ -147,21 +166,28 @@ def main():
                     for p in sorted(DEMO.glob("logo-*.jpg"))
                     for style in ("sponsor-light", "sponsor-dark")
                 ]
+                jobs.insert(2, ("product-before", "remove-background"))
                 backdrop = (DEMO / "backdrop.jpg").read_bytes()
                 for name, style in jobs:
+                    folder = DEMO if style != "remove-background" else EXAMPLES
                     files = {
                         "file": (
                             f"{name}.jpg",
-                            (DEMO / f"{name}.jpg").read_bytes(),
+                            (folder / f"{name}.jpg").read_bytes(),
                             "image/jpeg",
                         )
                     }
                     if style == "speaker-card":
                         files["background"] = ("backdrop.jpg", backdrop, "image/jpeg")
                     start = time.monotonic()
-                    r = client.post(
-                        "/v1/render", files=files, data={"recipe": recipe(style)}
-                    )
+                    if style == "remove-background":
+                        r = client.post("/v1/images/remove-background", files=files)
+                    else:
+                        r = client.post(
+                            "/v1/render",
+                            files=files,
+                            data={"recipe": recipe(style, args.portrait_model)},
+                        )
                     r.raise_for_status()
                     timings.append((name, style, round(time.monotonic() - start, 3)))
                     results[name, style] = Image.open(io.BytesIO(r.content))
@@ -171,6 +197,8 @@ def main():
             server.terminate()
             server.wait()
 
+    if args.timings_only:
+        return report(timings, peak[0], args.portrait_model)
     speakers = sorted(p.stem for p in DEMO.glob("speaker-*.jpg"))
     logos = sorted(p.stem for p in DEMO.glob("logo-*.jpg"))
     tile(
@@ -188,16 +216,20 @@ def main():
     wall.paste(light)
     wall.paste(dark, (0, light.height))
     wall.save(DEMO / "logos-after.webp", quality=90, method=6)
+    report(timings, peak[0], args.portrait_model)
 
+
+def report(timings, peak, portrait_model):
     seconds = [t for *_, t in timings]
     print(
         json.dumps(
             {
+                "portrait_model": portrait_model or "portrait",
                 "requests": [
                     {"image": n, "recipe": s, "seconds": t} for n, s, t in timings
                 ],
                 "total_seconds": round(sum(seconds), 2),
-                "peak_process_tree_rss_mib": round(peak[0] / 2**20),
+                "peak_process_tree_rss_mib": round(peak / 2**20),
                 "cpu": cpu_name(),
                 "cpu_count": os.cpu_count(),
                 "memory_gib": round(psutil.virtual_memory().total / 2**30),
