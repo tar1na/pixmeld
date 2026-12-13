@@ -1,8 +1,10 @@
-# PixMeld 0.2.4
+# PixMeld 0.3.0
 
-This release adds an MCP server for AI agents. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The service, HTTP API and on-disk data are unchanged from 0.2.3.
+This release improves cutouts. Portraits default to a new model, ormbg, every AI cutout refines its edges from the photo, logo edges lose the fringe of their old background, and products can opt in to a precise mode with SAM 2.1. It targets a single Linux CPU host, x86-64 or arm64, running Docker Compose, or a Python 3.12 to 3.14 install on Linux or macOS. The HTTP API and on-disk data are compatible with 0.2.4; recipes that name a model keep it.
 
-## Unreleased
+Portraits take longer and need more memory than in 0.2.4: about 4.5 s per 1200 × 800 photo on one CPU thread and about 1.2 GB in the model worker while ormbg runs. Use `"model":"portrait-fast"` for about 1.8 s and less memory. After upgrading, run `pixmeld model fetch` to add the portrait model.
+
+## Changes in 0.3.0
 
 - Portraits default to a new `portrait` model, ormbg (176 MB, Apache-2.0). With edge refinement it reached a mean IoU of .995 and boundary F1 of .985 on the three people in the [portrait comparison](https://github.com/tar1na/pixmeld/blob/main/bench/quality-report.md), against .921 and .846 for `fast`, and it removed the flag behind a speaker. MODNet is available as the faster `portrait-fast`. These models only know people, so `remove-background.v1` and other cutouts keep `fast`, and a `portrait.v1` cutout that names a model keeps it. `pixmeld model fetch` with no profile now downloads `fast` and `portrait`, and `PIXMELD_REQUIRED_MODELS` accepts every profile.
 - AI cutouts refine their edges by default: alpha in a narrow band around the model's edge is re-estimated from the photo with closed-form matting, which cut the alpha error along the outline by a third for `fast`. It adds about a second per megapixel; `refine_edges: false` turns it off.

@@ -41,7 +41,7 @@ docker compose up -d --wait
 docker compose exec pixmeld pixmeld model fetch
 ```
 
-The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and, from the next release, ormbg for portraits (about 180 MB together). You can skip it for tasks like resizing or converting files.
+The server listens on `localhost:8000`. The last command downloads the default models once and verifies their checksums: a small U²-Net for products and other objects and ormbg for portraits (about 180 MB together). You can skip it for tasks like resizing or converting files.
 
 To cut out a product, put a photo called `photo.jpg` in the current directory and run this command.
 
@@ -66,18 +66,10 @@ You can also install with `uv tool install "pixmeld[ai]"`. The server stores job
 
 ### Try the speaker example
 
-The speaker recipe for 0.2.4 uses the larger `quality` model. From the next release, speaker cards use the portrait model that the quick start already fetches. In the directory with your Compose file, fetch the `quality` model once.
+The speaker recipe uses the portrait model that the quick start already fetched. With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
 
 ```sh
-docker compose exec pixmeld pixmeld model fetch quality
-```
-
-For a Python install, run `pixmeld model fetch quality` in a second terminal from the directory where you started the server.
-
-With the server running, download the two example photos, the backdrop and the recipe. The loop sends one request per photo.
-
-```sh
-base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.2.3
+base=https://raw.githubusercontent.com/tar1na/pixmeld/v0.3.0
 mkdir -p speakers cards
 curl -fsSL "$base/examples/speaker-card.json" -o speaker-card.json
 curl -fsSL "$base/docs/images/demo/backdrop.jpg" -o backdrop.jpg
@@ -145,7 +137,7 @@ The ten requests took **12.75 seconds** on a Mac with an Intel Core i9-9880H and
 | Second speaker portrait | 1 | 5.13 s |
 | Sponsor logos on two backgrounds | 8 | 0.09–0.18 s |
 
-This [run](docs/images/demo/run.json) used a source checkout of the next release on macOS 15 with Python 3.13.13, so the speakers use the portrait model, ormbg, with edge refinement; with `"model":"portrait-fast"` in the recipe the cutout itself takes about 1.8 s instead of 4.5 s on this Mac. The time covers the API calls only. Peak memory across the server processes was about 1.7 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
+This [run](docs/images/demo/run.json) used a source checkout of 0.3.0 on macOS 15 with Python 3.13.13, so the speakers use the portrait model, ormbg, with edge refinement; with `"model":"portrait-fast"` in the recipe the cutout itself takes about 1.8 s instead of 4.5 s on this Mac. The time covers the API calls only. Peak memory across the server processes was about 1.7 GiB. Shared memory can count more than once in that figure. To repeat the demo, [run from a checkout](CONTRIBUTING.md#run-from-a-checkout), fetch the default models and use [the demo script](scripts/batch_demo.py).
 
 ## Using PixMeld in an application
 
@@ -183,7 +175,7 @@ The [example script](scripts/readme_examples.py) reproduces these results. The c
 <details>
 <summary>Use a solid color or your own background for a staff photo</summary>
 
-The same portrait works against a plain color or a photo. Here the recipe softens the terrace in the background and adds a small shadow behind the subject. Both images use the portrait model, the default for portraits from the next release. Version 0.2.4 uses the `fast` model unless the cutout sets `"model":"quality"`.
+The same portrait works against a plain color or a photo. Here the recipe softens the terrace in the background and adds a small shadow behind the subject. Both images use the portrait model, the default for portraits since 0.3.0.
 
 <table>
 <tr>
@@ -316,7 +308,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/enhance \
 <details>
 <summary>Cut out a product</summary>
 
-The `fast` model finds the mug. PixMeld removes the rest of the kitchen and crops the result around the mug. From the next release, `"cutout":{"precise":true}` lets SAM 2.1 redraw the object inside the model's box, which drops clutter such as a desk under headphones; it takes a few seconds more and needs `pixmeld model fetch precise`.
+The `fast` model finds the mug. PixMeld removes the rest of the kitchen and crops the result around the mug. Since 0.3.0, `"cutout":{"precise":true}` lets SAM 2.1 redraw the object inside the model's box, which drops clutter such as a desk under headphones; it takes a few seconds more and needs `pixmeld model fetch precise`.
 
 | Before | After |
 |:---:|:---:|
@@ -333,7 +325,7 @@ curl --fail-with-body -sS http://localhost:8000/v1/images/remove-background \
 
 In an earlier test on the same Intel Mac, the median time for an AI portrait was **663 ms** with the fast model and **1,452 ms** with the quality model. These were warm requests on version 0.2.0rc1. The [benchmark report](bench/README.md) includes the full timings, memory use and instructions for measuring your own setup.
 
-Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (ormbg) traced the outline best and dropped the flag behind a speaker; it becomes the default for portraits in the next release, with MODNet as the faster `portrait-fast`. Both only know people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
+Choosing a model? Check the [four-portrait comparison](bench/quality-report.md). On the three people in it, the portrait model (ormbg) traced the outline best and dropped the flag behind a speaker; it is the default for portraits since 0.3.0, with MODNet as the faster `portrait-fast`. Both only know people, so products and other objects stay on the fast U²-Net model. Try them on the kinds of images you expect to receive.
 
 ### Compared with similar tools
 
@@ -348,7 +340,7 @@ I ran PixMeld against rembg 2.0.92, bgone 0.6.0 and pixel on the same inputs, ea
 | rembg isnet-general-use | .994 | .971 | 3.35 s | 179 MB |
 | rembg birefnet-portrait | .995 | .990 | 37 s | 973 MB |
 
-The PixMeld rows are the next release's AI cutout: the model's mask, then edge refinement, which adds about a second per photo. Its portrait cutout matched rembg's birefnet-portrait on IoU and came close on boundary F1, in an eighth of the time. PixMeld doesn't use birefnet-portrait or isnet-general-use, because their weights lack a clear license for commercial use; the report explains why.
+The PixMeld rows are 0.3.0's AI cutout: the model's mask, then edge refinement, which adds about a second per photo. Its portrait cutout matched rembg's birefnet-portrait on IoU and came close on boundary F1, in an eighth of the time. PixMeld doesn't use birefnet-portrait or isnet-general-use, because their weights lack a clear license for commercial use; the report explains why.
 
 | Logos | IoU | Edge error | Halo on a new background | Logo lost | Time per logo |
 |---|---:|---:|---:|---:|---:|
