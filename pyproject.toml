@@ -7,7 +7,28 @@ requires-python = ">=3.12,<3.15"
 authors = [{name="Teemu Arina"}]
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*.txt"]
-keywords = ["image-processing", "background-removal", "self-hosted", "fastapi", "onnx"]
+keywords = [
+    "image-processing",
+    "background-removal",
+    "remove-background",
+    "image-api",
+    "self-hosted",
+    "portrait",
+    "headshot",
+    "logo",
+    "transparent-png",
+    "product-photos",
+    "image-optimization",
+    "computer-vision",
+    "onnx",
+    "onnxruntime",
+    "fastapi",
+    "docker",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: FastAPI",
@@ -20,6 +41,11 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Environment :: Console",
 ]
 dependencies = [
     "fastapi>=0.116",
@@ -48,6 +74,7 @@ mcp = ["mcp>=2.3,<3"]
 [dependency-groups]
 dev = ["httpx>=0.28", "mcp>=2.3,<3", "pytest>=8", "ruff>=0.12"]
 [project.urls]
+Homepage = "https://pixmeld.net"
 Repository = "https://github.com/tar1na/pixmeld"
 Documentation = "https://github.com/tar1na/pixmeld/blob/main/docs/usage.md"
 Changelog = "https://github.com/tar1na/pixmeld/blob/main/docs/release-notes.md"
