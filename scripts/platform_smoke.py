@@ -29,8 +29,8 @@ async def main():
             await session.initialize()
             tools = sorted(t.name for t in (await session.list_tools()).tools)
             print("tools:", tools)
-            status = await session.call_tool("server_status", {})
-            print("server_status error:", status.is_error, status.content[0].text[:120])
+            status = await session.call_tool("get_status", {})
+            print("get_status error:", status.is_error, status.content[0].text[:120])
             out = HERE / (
                 "mcp-local-mug.png" if "--local" in sys.argv else "mcp-mug.png"
             )

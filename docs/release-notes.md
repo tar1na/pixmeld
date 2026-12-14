@@ -1,3 +1,14 @@
+# PixMeld 0.5.0
+
+The MCP server's tools now follow one naming pattern, and there are two new ones: `run_batch` runs a recipe on many images in one call, and `inspect_image` reads an image's size and shows a preview. Three tools have new names, so saved prompts and permission rules that name an old one need updating. The HTTP API, recipes, outputs and on-disk data are unchanged from 0.4.0.
+
+## Changes in 0.5.0
+
+- Three MCP tools are renamed so that every tool is a verb and a noun: `render` is now `run_recipe`, `server_status` is `get_status` and `recipe_schema` is `get_recipe_schema`. `run_task` keeps its name. The old names are gone. Agents list the tools when they connect, so only saved prompts and permission rules that name a tool need changing.
+- `run_batch` runs one recipe on up to 50 images and saves each result in a folder under its input's name. An image that fails is reported with its error and the others are still saved. It reads only the files the agent lists and follows the rules of the other tools: images and PDFs only, no symlinks, and no overwriting unless asked, and it never replaces a source file. Clients that ask for progress get it after each image.
+- `inspect_image` returns an image's format, width, height, alpha channel, frame count and byte size with a small preview, without contacting a server. Width and height are given after EXIF rotation, so they match what crop expects.
+- Each tool's description now says when to use it instead of the others, what it writes and what it returns. See [Using PixMeld from AI agents](https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md#tools).
+
 # PixMeld 0.4.0
 
 PixMeld no longer uses libvips. Resizing, local contrast and encoding now run on Pillow, NumPy and SciPy, so every package PixMeld installs has a prebuilt wheel and installs need no native image library. The HTTP API, recipes and on-disk data are unchanged, but output files are not byte-identical to 0.3.x.

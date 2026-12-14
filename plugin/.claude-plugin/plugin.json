@@ -1,7 +1,7 @@
 {
   "name": "pixmeld",
   "displayName": "PixMeld",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Remove backgrounds, clean up logos and frame portraits on your own machine, with JSON image recipes. Runs PixMeld's MCP server locally, without a server or an API key.",
   "author": {
     "name": "Teemu Arina"

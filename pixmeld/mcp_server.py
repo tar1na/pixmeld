@@ -10,6 +10,7 @@ Models are kept in ~/.pixmeld/models (or under PIXMELD_DATA) and are downloaded,
 checked against their pinned SHA-256, the first time a tool needs them.
 """
 
+import asyncio
 import contextlib
 import io
 import json
@@ -21,10 +22,11 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import urllib3
-from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from PIL import Image as Picture
+from PIL import ImageOps
 from pydantic import Field, ValidationError
 
 from . import config as cfg
@@ -34,6 +36,7 @@ from .recipe import Output, Recipe
 FORMATS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}
 FORMATS |= {".gif": "gif"}
 PREVIEW = 384
+MAX_BATCH = 50
 TaskName = Literal[tuple(task.slug for task in TASKS)]
 InputPath = Annotated[str, Field(description="Path of the source image file")]
 OutputPath = Annotated[
@@ -58,10 +61,11 @@ Preview = Annotated[
 INSTRUCTIONS = """PixMeld processes images: background removal,
 portraits on a color or background image, logo cleanup, resizing, cropping, effects
 and multi-step JSON recipes. Tools take local file paths and write the result to a
-local file; prefer absolute paths. Use run_task for one operation and render for a
-recipe of several. AI tasks (remove-background, portrait, enhance) need a model;
-server_status shows which models are ready. Call recipe_schema for the full set of
-operations and options."""
+local file; prefer absolute paths. Use run_task for one operation, run_recipe for
+several steps on one image and run_batch for the same recipe on many images.
+inspect_image shows an image's size and a preview. AI tasks (remove-background,
+portrait, enhance) need a model; get_status shows which models are ready. Call
+get_recipe_schema for the full set of operations and options."""
 
 
 class Http:
@@ -135,7 +139,7 @@ class Local:
             return Recipe.model_validate_json(fields["recipe"])
         task = {t.slug: t for t in TASKS}[path.removeprefix("/v1/images/")]
         if "options" not in fields and task.required:
-            raise ToolError(f"{task.slug} requires options; see recipe_schema")
+            raise ToolError(f"{task.slug} requires options; see get_recipe_schema")
         return Recipe(
             operations=[task.options.model_validate_json(fields.get("options", "{}"))],
             output=Output.model_validate_json(fields.get("output", "{}")),
@@ -207,7 +211,16 @@ def settle(output, file):
     return output.model_copy(update={"format": wanted})
 
 
-def deliver(file, kind, data, preview):
+def thumbnail(picture):
+    small = picture.convert("RGBA")
+    small.thumbnail((PREVIEW, PREVIEW))
+    buf = io.BytesIO()
+    small.save(buf, "PNG")
+    return Image(data=buf.getvalue(), format="png")
+
+
+def save(file, kind, data):
+    """Write a result and describe it."""
     fmt = kind.removeprefix("image/")
     if FORMATS[file.suffix.lower()] != fmt:
         raise ToolError(f"server returned {fmt}, which does not match {file.suffix}")
@@ -220,14 +233,15 @@ def deliver(file, kind, data, preview):
         "height": picture.height,
         "bytes": len(data),
     }
+    return picture, summary
+
+
+def deliver(file, kind, data, preview):
+    picture, summary = save(file, kind, data)
     content: list[Any] = [json.dumps(summary)]
     if preview:
         picture.seek(0)
-        small = picture.convert("RGBA")
-        small.thumbnail((PREVIEW, PREVIEW))
-        buf = io.BytesIO()
-        small.save(buf, "PNG")
-        content.append(Image(data=buf.getvalue(), format="png"))
+        content.append(thumbnail(picture))
     return content
 
 
@@ -248,16 +262,77 @@ def build(http: Http | Local) -> MCPServer:
         return fields
 
     @server.tool(annotations=looks)
-    def server_status() -> dict:
-        """Check that the PixMeld server is ready and which AI models it has."""
+    def get_status() -> dict:
+        """Check that PixMeld is ready and which AI models it has.
+
+        Returns whether it is ready and, for each model, whether it is downloaded
+        and verified. Call it before the first AI task (remove-background,
+        portrait, enhance), or when run_task, run_recipe or run_batch fails, to
+        see whether a model is missing or the server cannot be reached. It
+        changes nothing. In local mode a missing model is downloaded the first
+        time a task needs it.
+        """
         _, body = http.request("GET", "/ready")
         return json.loads(body)
 
     @server.tool(annotations=looks)
-    def recipe_schema() -> dict:
-        """The JSON Schema of a recipe: every operation, its options and outputs."""
+    def get_recipe_schema() -> dict:
+        """Get the JSON Schema of a recipe: every operation, its options and outputs.
+
+        Call it before writing a recipe for run_recipe or run_batch, or options
+        for run_task, when you do not know the operation and option names, their
+        defaults or their limits. Options for run_task are the matching
+        operation's fields without op. The schema is the same for every call in
+        a session, so one call is enough. It reads no files and changes nothing.
+        """
         _, body = http.request("GET", "/v1/recipe-schema")
         return json.loads(body)
+
+    @server.tool(annotations=looks, structured_output=False)
+    def inspect_image(
+        path: Annotated[str, Field(description="Path of the image file to read")],
+        preview: Annotated[
+            bool, Field(description="Also return a small preview of the image")
+        ] = True,
+    ) -> list:
+        """Read a local image's format, size, alpha channel and byte count.
+
+        Use it to look at an image before choosing operations, for example to get
+        the width and height a crop must fit inside, or to check a file that
+        run_task, run_recipe or run_batch saved earlier without running it again.
+        Returns JSON with path, format, width, height, has_alpha, frames and
+        bytes, then a PNG preview up to 384 pixels unless preview is false or the
+        image is too large. Width and height are given after EXIF rotation, as
+        the operations see them. It only reads the file and sends nothing to a
+        server. It does not read PDFs; run_task and run_recipe render their first
+        page.
+        """
+        name, data = read(path, "path")
+        if data.startswith(b"%PDF-"):
+            raise ToolError(
+                f"{name} is a PDF; run_task and run_recipe render its first page"
+            )
+        picture = Picture.open(io.BytesIO(data))
+        width, height = picture.size
+        if picture.getexif().get(274) in (5, 6, 7, 8):
+            width, height = height, width
+        summary = {
+            "path": str(Path(path).expanduser().resolve()),
+            "format": (picture.format or "").lower(),
+            "width": width,
+            "height": height,
+            "has_alpha": picture.mode in ("RGBA", "LA", "PA")
+            or "transparency" in picture.info,
+            "frames": getattr(picture, "n_frames", 1),
+            "bytes": len(data),
+        }
+        if preview and width * height > cfg.MAX_PIXELS:
+            summary["note"] = "too large to preview"
+            preview = False
+        content: list[Any] = [json.dumps(summary)]
+        if preview:
+            content.append(thumbnail(ImageOps.exif_transpose(picture)))
+        return content
 
     @server.tool(annotations=writes, structured_output=False)
     def run_task(
@@ -269,7 +344,7 @@ def build(http: Http | Local) -> MCPServer:
             Field(
                 description="Options for the task, as in the matching recipe "
                 "operation without its op field. resize, crop, rotate and effect "
-                "require options; see recipe_schema."
+                "require options; see get_recipe_schema."
             ),
         ] = None,
         output: Annotated[
@@ -281,8 +356,16 @@ def build(http: Http | Local) -> MCPServer:
     ) -> list:
         """Run one PixMeld operation on a local image and save the result.
 
-        Tasks: remove-background, portrait, logo, enhance, resize, thumbnail,
-        crop, flip, rotate, adjust, effect, trim, close-mask and canvas.
+        Use it for a single step: remove-background, portrait, logo, enhance,
+        resize, thumbnail, crop, flip, rotate, adjust, effect, trim, close-mask or
+        canvas. For several steps on one image use run_recipe, which decodes the
+        image once and encodes it once; for the same steps on many images use
+        run_batch. resize, crop, rotate and effect need options; the other tasks
+        have defaults. It writes only output_path, and fails without writing if
+        that file exists unless overwrite is true. Returns JSON with the saved
+        path, format, width, height and bytes, then a PNG preview up to 384
+        pixels unless preview is false. In local mode the first AI task
+        downloads its model, so that call takes longer.
         """
         file = destination(output_path, overwrite)
         fields = files(input_path, background_path)
@@ -294,7 +377,7 @@ def build(http: Http | Local) -> MCPServer:
         return deliver(file, kind, data, preview)
 
     @server.tool(annotations=writes, structured_output=False)
-    def render(
+    def run_recipe(
         input_path: InputPath,
         output_path: OutputPath,
         recipe: Annotated[
@@ -304,13 +387,105 @@ def build(http: Http | Local) -> MCPServer:
         overwrite: Overwrite = False,
         preview: Preview = True,
     ) -> list:
-        """Run a recipe of one or more operations on a local image and save it."""
+        """Run a recipe of one or more operations on a local image and save it.
+
+        Use it when one image needs several steps, such as a cutout, then a
+        canvas, then a resize: the image is decoded once and encoded once at the
+        end. For one named operation run_task is simpler, and for the same recipe
+        on many images use run_batch. Call get_recipe_schema for the operations
+        and their options. It writes only output_path, and fails without writing
+        if that file exists unless overwrite is true. Returns JSON with the saved
+        path, format, width, height and bytes, then a PNG preview up to 384
+        pixels unless preview is false. In local mode the first AI operation
+        downloads its model, so that call takes longer.
+        """
         file = destination(output_path, overwrite)
         fields = files(input_path, background_path)
         recipe = recipe.model_copy(update={"output": settle(recipe.output, file)})
         fields["recipe"] = recipe.model_dump_json()
         kind, data = http.request("POST", "/v1/render", fields)
         return deliver(file, kind, data, preview)
+
+    @server.tool(annotations=writes)
+    async def run_batch(
+        input_paths: Annotated[
+            list[str],
+            Field(
+                min_length=1,
+                max_length=MAX_BATCH,
+                description="Paths of the source image files",
+            ),
+        ],
+        output_dir: Annotated[
+            str, Field(description="Existing folder to save the results in")
+        ],
+        recipe: Annotated[
+            Recipe,
+            Field(
+                description="Operations to run in order on each image, and the output"
+            ),
+        ],
+        ctx: Context,
+        background_path: BackgroundPath = None,
+        overwrite: Annotated[
+            bool, Field(description="Replace files in output_dir that exist")
+        ] = False,
+    ) -> dict:
+        """Run one recipe on up to 50 local images and save each result in a folder.
+
+        Use it instead of repeated run_recipe calls when many images need the same
+        steps, such as a set of product photos or speaker portraits. Each result
+        is saved in output_dir under its input's name, as PNG unless the recipe's
+        output names png, jpeg, webp or gif (auto also gives PNG). Existing files
+        are kept unless overwrite is true, a source file is never replaced, and
+        an image that fails does not stop the others. Returns saved and
+        failed counts and one entry per input: its saved path, format, width,
+        height and bytes, or its error. It returns no previews; use inspect_image
+        to look at a result. AI cutouts take seconds per image, so a large batch
+        can run for minutes; progress is reported after each image.
+        """
+        folder = Path(output_dir).expanduser().resolve()
+        if not folder.is_dir():
+            raise ToolError(f"folder {folder} does not exist")
+        fmt = "png" if recipe.output.format == "auto" else recipe.output.format
+        suffix = ".jpg" if fmt == "jpeg" else "." + fmt
+        names = [Path(path).stem + suffix for path in input_paths]
+        seen = set()
+        for name in names:
+            # Compared without case, as Mac and Windows folders keep one of the two.
+            if name.lower() in seen:
+                raise ToolError(f"two inputs would be saved as {name}; run them apart")
+            seen.add(name.lower())
+        output = recipe.output.model_copy(update={"format": fmt})
+        body = recipe.model_copy(update={"output": output}).model_dump_json()
+        background = background_path and read(background_path, "background_path")
+
+        def one(path, name):
+            # The name is derived, so overwrite must never reach the sources.
+            target = folder / name
+            for source in filter(None, (path, background_path)):
+                origin = Path(source).expanduser()
+                if target.exists() and origin.exists() and target.samefile(origin):
+                    raise ToolError(
+                        f"{target} would replace its source; save to another folder"
+                    )
+            file = destination(target, overwrite)
+            fields = {"file": read(path, "input"), "recipe": body}
+            if background:
+                fields["background"] = background
+            kind, data = http.request("POST", "/v1/render", fields)
+            return save(file, kind, data)[1]
+
+        results = []
+        for done, (path, name) in enumerate(zip(input_paths, names), 1):
+            try:
+                entry = await asyncio.to_thread(one, path, name)
+            except (ToolError, OSError) as e:
+                entry = {"error": str(e)}
+            results.append({"input": path} | entry)
+            await ctx.report_progress(done, len(names), f"{done} of {len(names)}")
+        failed = sum("error" in result for result in results)
+        return {"saved": len(names) - failed, "failed": failed, "results": results}
 
     return server
 

@@ -578,7 +578,7 @@ def samples(entry):
         tool = {"input_path": entry["file"], "output_path": out, "recipe": recipe}
         if bg:
             tool["background_path"] = bg
-        mcp = "render " + json.dumps(tool, indent=2, ensure_ascii=False)
+        mcp = "run_recipe " + json.dumps(tool, indent=2, ensure_ascii=False)
     if bg:
         fields.insert(1, f"-F background=@{bg}")
     curl = (
