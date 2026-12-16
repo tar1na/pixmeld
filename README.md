@@ -6,6 +6,25 @@
 
 <p align="center"><a href="https://pixmeld.net">pixmeld.net</a> · <a href="https://pixmeld.net/#try">Try it online</a></p>
 
+<p align="center">
+  <a href="https://glama.ai/mcp/servers/tar1na/pixmeld"><img src="https://glama.ai/mcp/servers/tar1na/pixmeld/badges/score.svg" alt="Glama MCP server"></a>
+  <a href="https://github.com/tar1na/pixmeld/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/tar1na/pixmeld/actions/workflows/check.yml/badge.svg?branch=main" alt="Build status"></a>
+  <a href="https://pypi.org/project/pixmeld/"><img src="https://img.shields.io/pypi/v/pixmeld" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/pixmeld/"><img src="https://img.shields.io/pypi/pyversions/pixmeld" alt="Supported Python versions"></a>
+  <a href="https://pypi.org/project/pixmeld/"><img src="https://img.shields.io/pypi/dm/pixmeld" alt="PyPI downloads per month"></a>
+  <a href="https://github.com/tar1na/pixmeld/releases/latest"><img src="https://img.shields.io/github/v/release/tar1na/pixmeld" alt="GitHub release"></a>
+  <a href="https://github.com/tar1na/pixmeld/pkgs/container/pixmeld"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?logo=docker&amp;logoColor=white" alt="Docker image on ghcr.io"></a>
+  <a href="https://github.com/tar1na/pixmeld/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/pixmeld" alt="License"></a>
+  <a href="https://github.com/tar1na/pixmeld/commits/main"><img src="https://img.shields.io/github/last-commit/tar1na/pixmeld" alt="Last commit"></a>
+  <a href="https://github.com/tar1na/pixmeld/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md#claude-code"><img src="https://img.shields.io/badge/Claude-Code%20%C2%B7%20Desktop-D97757" alt="Works with Claude Code and Claude Desktop"></a>
+  <a href="https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md#codex"><img src="https://img.shields.io/badge/Codex-CLI-000000" alt="Works with Codex CLI"></a>
+  <a href="https://github.com/tar1na/pixmeld/blob/main/docs/mcp.md#grok-build"><img src="https://img.shields.io/badge/Grok_Build-CLI-000000" alt="Works with Grok Build"></a>
+</p>
+
 I organize conferences, and I’ve learned that “please send a headshot” leaves a lot of room for interpretation. One speaker sends a studio portrait. Another sends a photo from their last talk, microphone and all.
 
 Then, just as the speaker page is ready, someone asks, “Can you use this one instead?”
