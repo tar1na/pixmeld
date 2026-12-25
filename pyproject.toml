@@ -54,7 +54,7 @@ dependencies = [
     "pillow>=11",
     "numpy>=2.0",
     # PyMuPDF 2 bundles document-layout models and requires onnxruntime; PixMeld only renders a first page
-    "pymupdf>=1.25,<2",
+    "pymupdf>=1.25,<3",
     "certifi",
     "urllib3>=2.5",
     "psutil>=6",
